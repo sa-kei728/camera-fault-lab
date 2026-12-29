@@ -54,4 +54,4 @@ Visual Studio Code offers the recommended extensions when it opens the folder. B
 
 ## Smart App Control of Windows 11
 
-Smart App Control blocks files without a signature, and that includes the `.cti` file and the tests that you built yourself (error 4551). The build works, but the tests do not start. Use WSL2 instead.
+Smart App Control can block a file without a signature, also the `.cti` file and the tests that you built yourself (error 4551). It decides for each file, so one test can run while another does not start. The build works. Use WSL2 for the tests instead.
