@@ -261,7 +261,7 @@ Path path_of(const Item& item) {
 }
 
 Path log_of(const Item& item, const Path& file) {
-  Path log = file.parent_path() / path_of(item);
+  Path log = (file.parent_path() / path_of(item)).make_preferred();
   // The log begins empty, so the settings would be lost.
   std::error_code no_such_file;
   if (std::filesystem::equivalent(log, file, no_such_file)) {
