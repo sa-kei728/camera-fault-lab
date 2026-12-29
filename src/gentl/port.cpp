@@ -122,9 +122,12 @@ GC_ERROR GC_CALLTYPE GenTL::GCReadPort(PORT_HANDLE port, uint64_t address,
     const Module module = producer.module(port);
     require(buffer, "pBuffer");
     require(size, "piSize");
-    require_done(module == Module::kRemoteDevice
-                     ? producer.camera->read(address, buffer, *size)
-                     : read_module(module, address, buffer, *size));
+    if (module != Module::kRemoteDevice) {
+      require_done(read_module(module, address, buffer, *size));
+      return;
+    }
+    require_answer(producer);
+    require_done(producer.camera->read(address, buffer, *size));
   });
 }
 
@@ -136,6 +139,7 @@ GC_ERROR GC_CALLTYPE GenTL::GCWritePort(PORT_HANDLE port, uint64_t address,
     }
     require(buffer, "pBuffer");
     require(size, "piSize");
+    require_answer(producer);
     const bool was_acquiring = producer.acquiring();
     require_done(producer.camera->write(address, buffer, *size));
     if (!was_acquiring && producer.acquiring()) {

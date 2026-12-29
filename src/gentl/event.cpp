@@ -44,7 +44,7 @@ void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
                     std::uint64_t timeout_ms) {
   const auto has_ended = [&] {
     return !producer.stream.event_registered || producer.stream.kills > 0 ||
-           producer.images_ready() > 0;
+           producer.images_ready() > 0 || !producer.camera_answers();
   };
   // A stall can begin here. It has to begin before the time of this wait does:
   // then a stall that is as long as the wait always ends in time.
@@ -75,6 +75,7 @@ void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
     ended = has_ended();
   }
   throw_if_cancelled(producer.stream);
+  require_answer(producer);
 }
 
 Info event_info(Producer& producer, EVENT_INFO_CMD command) {

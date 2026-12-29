@@ -73,6 +73,8 @@ void test_lines_of_the_log() {
         R"({"start": 3, "frame": 1, "kind": "incomplete", "filled": 0})");
   CHECK(log_line({300, FaultKind::kStall, 0, 0, 1500}, 1) ==
         R"({"start": 1, "frame": 300, "kind": "stall", "ms": 1500})");
+  CHECK(log_line({500, FaultKind::kDisconnect, 0, 1}, 1) ==
+        R"({"start": 1, "frame": 500, "kind": "disconnect"})");
 }
 
 std::string content(const std::filesystem::path& path) {

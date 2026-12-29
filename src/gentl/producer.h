@@ -110,6 +110,7 @@ class Producer {
   bool device_announced = false;
   Stream stream;
   std::unique_ptr<Camera> camera;  // from opening the device to closing it
+  bool disconnected = false;       // only opening the device again helps
   Settings settings;
   FaultLog log;
   // The acquisitions since the library was loaded. Closing it keeps the count.
@@ -134,6 +135,10 @@ class Producer {
   void close_stream();
   void unregister_event();
 
+  // False after a disconnect, as soon as the application has all the images
+  // from before it.
+  bool camera_answers() const;
+
   // True while both the stream and the camera are started.
   bool acquiring() const;
 
@@ -151,7 +156,8 @@ class Producer {
   std::optional<std::chrono::nanoseconds> until_next_image() const;
 
   // The number of images that EventGetData could return without waiting. Who
-  // asks for it waits for an image, so with Pace::kWait a stall begins here.
+  // asks for it waits for an image, so with Pace::kWait a stall or a disconnect
+  // begins here.
   std::size_t images_ready();
 
   // Hands over the oldest image. Only when images_ready() is not 0.
@@ -162,11 +168,12 @@ class Producer {
   bool wants_images() const;
   bool is_due(std::uint64_t number) const;
   const Fault* next_fault() const;
-  bool drops_next() const;
+  bool next_is(FaultKind kind) const;
   bool stalls_next() const;
   void drop_image();
   void begin_stall();
-  std::size_t images_until_stall() const;
+  void disconnect();
+  std::size_t images_without_waiting() const;
   void make_image();
 };
 

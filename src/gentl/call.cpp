@@ -75,6 +75,12 @@ GenTL::GC_ERROR not_implemented(const char* function) noexcept {
   });
 }
 
+void require_answer(const Producer& producer) {
+  if (!producer.camera_answers()) {
+    throw Failure(GenTL::GC_ERR_IO, "the camera does not answer");
+  }
+}
+
 void require_only_index(std::uint32_t index) {
   if (index != 0) {
     throw Failure(GenTL::GC_ERR_INVALID_INDEX, "there is only index 0");

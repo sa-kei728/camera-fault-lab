@@ -53,6 +53,8 @@ std::string log_line(const Fault& fault, std::uint64_t start) {
     case FaultKind::kStall:
       return line + R"(, "kind": "stall", "ms": )" +
              std::to_string(fault.stall_ms) + "}";
+    case FaultKind::kDisconnect:
+      return line + R"(, "kind": "disconnect"})";
   }
   return line + "}";
 }
