@@ -13,6 +13,10 @@ constexpr std::uint32_t kHeight = 240;
 constexpr std::uint32_t kPayloadSize = kWidth * kHeight;  // Mono8: a byte each
 constexpr std::uint32_t kPixelFormatMono8 = 0x01080001;
 
+// The one failure so far: this image is made, but never arrives. It is fixed
+// here until there is a settings file.
+constexpr std::uint64_t kDroppedImage = 10;
+
 // The description allows only letters, digits, and _ in these two names.
 constexpr const char* kVendor = "CameraFaultLab";
 constexpr const char* kModel = "FaultLabCamera";
@@ -39,8 +43,8 @@ class Camera {
   // True between the commands AcquisitionStart and AcquisitionStop.
   bool acquiring() const { return acquiring_; }
 
-  // Writes kPayloadSize bytes.
-  static void render(std::uint8_t* out);
+  // Writes kPayloadSize bytes: a gradient that moves by one pixel per image.
+  static void render(std::uint64_t number, std::uint8_t* out);
 
   const std::string& description() const { return description_; }
 

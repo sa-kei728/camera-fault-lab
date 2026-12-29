@@ -91,10 +91,10 @@ Access Camera::write(std::uint64_t address, const void* data,
   }
 }
 
-void Camera::render(std::uint8_t* out) {
+void Camera::render(std::uint64_t number, std::uint8_t* out) {
   for (std::uint32_t y = 0; y < kHeight; ++y) {
     for (std::uint32_t x = 0; x < kWidth; ++x) {
-      *out++ = static_cast<std::uint8_t>(x + y);
+      *out++ = static_cast<std::uint8_t>(x + number);
     }
   }
 }
