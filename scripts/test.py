@@ -40,6 +40,7 @@ def main() -> None:
         [sys.executable, str(TEST_DIR / "test_schema.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_recorders.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_interfaces.py")],
+        [sys.executable, str(TEST_DIR / "test_coverage.py")],
         [sys.executable, str(TEST_DIR / "test_check_files.py")],
     ]
     # Run all of them, so that one failure does not hide another.

@@ -1,8 +1,11 @@
 """Test that Harvester finds the one camera and gets the right images from it."""
 
 import sys
+from pathlib import Path
 
+import genicam
 import numpy as np
+from genicam import gentl
 from harvesters.core import Harvester
 from patterns import ramp
 
@@ -10,6 +13,21 @@ WIDTH = 640
 HEIGHT = 480
 TIMEOUT_SECONDS = 10
 NUMBERS = [n for n in range(1, 32) if n != 10]  # the camera drops image 10
+
+
+def check_second_open(producer: str) -> None:
+    """Expect the same error as from viky, the camera that comes with genicam."""
+    viky = str(Path(genicam.__file__).parent / "viky.cti")
+    for path in (producer, viky):
+        with Harvester() as harvester:
+            harvester.add_file(path, check_existence=True)
+            harvester.update()
+            with harvester.create():
+                try:
+                    harvester.create()
+                except gentl.ResourceInUseException:
+                    continue
+                raise AssertionError(f"{path} was opened twice")
 
 
 def main() -> None:
@@ -35,6 +53,7 @@ def main() -> None:
                         image = part.data.reshape(part.height, part.width)
                         assert np.array_equal(image, ramp(number, WIDTH, HEIGHT))
                 acquirer.stop()
+    check_second_open(producer)
     print("Harvester found one camera and got the right images.")
 
 

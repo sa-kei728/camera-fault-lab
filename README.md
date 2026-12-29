@@ -17,6 +17,15 @@ A real camera rarely fails at the moment you want, so the error handling of a ca
 
 This project does not claim to conform to GenICam, and has no connection with the EMVA. The standards and `GenTL.h` are not in this repository, and must not be added to it.
 
+### Scope
+
+The camera makes monochrome images of 8 bits (`Mono8`) with a test pattern, for 64-bit applications on Linux and Windows that load a GenTL producer. The CI tests it with [Harvester](https://github.com/genicam/harvesters). Version 0.1 leaves these things out:
+
+- **Other processes:** each application gets a camera of its own. So two applications can open it at the same time, which a real camera refuses.
+- **The connection:** packets that are sent again, IP addresses, and a lack of bandwidth.
+- **Plugging and unplugging:** after a disconnect, the camera stays in the list.
+- **Your own images:** the camera cannot play a video or show a picture.
+
 ## Getting Started
 
 ### Prerequisites
@@ -45,6 +54,7 @@ Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 ## Documentation
 
 - [Requirements](docs/requirements.md) (Japanese only)
+- [Requirements and tests](docs/coverage.md)
 - [Build and test](docs/development.md)
 - [The camera and its GenTL functions](docs/interfaces/camera.md)
 - [Development tools](docs/tools.md)
