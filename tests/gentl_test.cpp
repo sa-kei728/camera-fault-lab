@@ -42,7 +42,7 @@ Number info(Ask&& ask) {
   Number value = {};
   INFO_DATATYPE type = INFO_DATATYPE_UNKNOWN;
   std::size_t size = sizeof value;
-  CHECK(ask(&type, &value, &size) == GC_ERR_SUCCESS);
+  CHECK(ask(&type, static_cast<void*>(&value), &size) == GC_ERR_SUCCESS);
   CHECK(type != INFO_DATATYPE_UNKNOWN);
   CHECK(size == sizeof value);
   return value;
