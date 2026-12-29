@@ -17,6 +17,15 @@
 
 このプロジェクトはGenICamへの準拠を名乗るものではなく、EMVAとは無関係です。規格書とGenTL.hは、このリポジトリに入れません。
 
+### 対応範囲
+
+8ビットの白黒画像(`Mono8`)のテストパターンを、GenTLプロデューサーを読み込む64ビットのアプリに渡します。LinuxとWindowsで動きます。CIでは[Harvester](https://github.com/genicam/harvesters)を使って試験しています。v0.1では、次のことを再現しません。
+
+- **別のプロセスとの取り合い:** 仮想カメラは、アプリごとに別々に作られます。実物と違い、2つのアプリが同時に開けます。
+- **接続規格に固有の動き:** パケットの再送、IPアドレス、帯域の不足は扱いません。
+- **抜き差しの通知:** 切断しても、カメラの一覧には残ります。
+- **自分の画像:** 動画の再生や、写真の表示はできません。
+
 ## はじめに
 
 ### 前提条件
@@ -45,6 +54,7 @@ python3 scripts/check_docs.py
 ## ドキュメント
 
 - [要求仕様](docs/requirements.md)
+- [要求と試験の対応表](docs/ja/coverage.md)
 - [ビルドと試験](docs/ja/development.md)
 - [カメラとGenTLの関数](docs/ja/interfaces/camera.md)
 - [開発ツール](docs/ja/tools.md)
