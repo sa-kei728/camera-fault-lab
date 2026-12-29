@@ -108,6 +108,7 @@ void Producer::close_interface() {
 void Producer::close_device() {
   close_stream();
   camera.reset();
+  disconnected = false;
   device_open = false;
 }
 
@@ -126,8 +127,13 @@ void Producer::unregister_event() {
   changed.notify_all();
 }
 
+bool Producer::camera_answers() const {
+  return !disconnected || !stream.output.empty();
+}
+
 bool Producer::acquiring() const {
-  return stream.running && camera != nullptr && camera->acquiring();
+  return stream.running && camera != nullptr && camera->acquiring() &&
+         !disconnected;
 }
 
 bool Producer::wants_images() const {
@@ -156,15 +162,14 @@ const Fault* Producer::next_fault() const {
   return find_fault(settings.faults, starts, stream.last_number + 1);
 }
 
-bool Producer::drops_next() const {
+bool Producer::next_is(FaultKind kind) const {
   const Fault* const fault = next_fault();
-  return fault != nullptr && fault->kind == FaultKind::kDrop;
+  return fault != nullptr && fault->kind == kind;
 }
 
 bool Producer::stalls_next() const {
-  const Fault* const fault = next_fault();
-  return fault != nullptr && fault->kind == FaultKind::kStall &&
-         stream.stalled_image != fault->image;
+  return next_is(FaultKind::kStall) &&
+         stream.stalled_image != stream.last_number + 1;
 }
 
 // It takes no buffer, so only its number shows that it was there.
@@ -183,13 +188,20 @@ void Producer::begin_stall() {
   stream.stall_end_ns = clock() + length_ns;
 }
 
+void Producer::disconnect() {
+  log.add(log_line(*next_fault(), starts));
+  disconnected = true;
+}
+
 void Producer::catch_up() {
   if (settings.pace != Pace::kRealtime) {
     return;
   }
   while (wants_images() && is_due(stream.last_number + 1)) {
-    if (drops_next()) {
+    if (next_is(FaultKind::kDrop)) {
       drop_image();
+    } else if (next_is(FaultKind::kDisconnect)) {
+      disconnect();
     } else if (stalls_next()) {
       begin_stall();
     } else if (stream.queue.empty()) {
@@ -222,17 +234,19 @@ std::size_t Producer::images_ready() {
   if (settings.pace != Pace::kWait || !wants_images()) {
     return stream.output.size();
   }
-  while (drops_next()) {
+  while (next_is(FaultKind::kDrop)) {
     drop_image();
   }
-  if (stalls_next()) {
+  if (next_is(FaultKind::kDisconnect)) {
+    disconnect();
+  } else if (stalls_next()) {
     begin_stall();
   }
-  return stream.output.size() + images_until_stall();
+  return stream.output.size() + images_without_waiting();
 }
 
 // With Pace::kWait: the images that the application gets by only asking.
-std::size_t Producer::images_until_stall() const {
+std::size_t Producer::images_without_waiting() const {
   if (clock() < stream.stall_end_ns) {
     return 0;
   }
@@ -241,12 +255,11 @@ std::size_t Producer::images_until_stall() const {
   std::size_t images = 0;
   for (std::uint64_t number = stream.last_number + 1; images < most; ++number) {
     const Fault* const fault = find_fault(settings.faults, starts, number);
-    const bool stalls = fault != nullptr && fault->kind == FaultKind::kStall;
-    if (stalls && number != stream.stalled_image) {
-      break;
-    }
-    if (fault == nullptr || fault->kind != FaultKind::kDrop) {
+    if (fault == nullptr || fault->kind == FaultKind::kIncomplete ||
+        number == stream.stalled_image) {
       ++images;
+    } else if (fault->kind != FaultKind::kDrop) {
+      break;  // a stall that has not begun yet, or a disconnect
     }
   }
   return images;

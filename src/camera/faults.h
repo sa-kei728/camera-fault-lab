@@ -12,6 +12,7 @@ enum class FaultKind : std::uint8_t {
   kDrop,        // the image is made, but never arrives
   kIncomplete,  // only the first part of the image arrives
   kStall,       // for some time, the camera makes no images
+  kDisconnect,  // instead of the image, the camera does not answer any more
 };
 
 struct Fault {

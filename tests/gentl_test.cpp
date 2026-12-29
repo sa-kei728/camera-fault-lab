@@ -80,6 +80,14 @@ struct Session {
     });
     CHECK(TLOpenInterface(system, interface_id.c_str(), &interface_handle) ==
           GC_ERR_SUCCESS);
+    open_camera();
+  }
+  ~Session() { CHECK(GCCloseLib() == GC_ERR_SUCCESS); }
+  Session(const Session&) = delete;
+  Session& operator=(const Session&) = delete;
+
+  // Everything from the device to the stream. Again after DevClose, too.
+  void open_camera() {
     CHECK(open_device(&device) == GC_ERR_SUCCESS);
     CHECK(DevGetPort(device, &port) == GC_ERR_SUCCESS);
     const std::string stream_id = first_id([&](char* text, size_t* size) {
@@ -89,9 +97,6 @@ struct Session {
           GC_ERR_SUCCESS);
     CHECK(GCRegisterEvent(stream, EVENT_NEW_BUFFER, &event) == GC_ERR_SUCCESS);
   }
-  ~Session() { CHECK(GCCloseLib() == GC_ERR_SUCCESS); }
-  Session(const Session&) = delete;
-  Session& operator=(const Session&) = delete;
 
   GC_ERROR open_device(DEV_HANDLE* handle) const {
     const std::string id = first_id([&](char* text, size_t* size) {
@@ -104,6 +109,13 @@ struct Session {
   GC_ERROR write(Register target, std::uint32_t value) const {
     std::size_t size = sizeof value;
     return GCWritePort(port, static_cast<std::uint64_t>(target), &value, &size);
+  }
+
+  GC_ERROR read_width() const {
+    std::uint32_t value = 0;
+    std::size_t size = sizeof value;
+    return GCReadPort(port, static_cast<std::uint64_t>(Register::kWidth),
+                      &value, &size);
   }
 
   GC_ERROR start_camera() const {
@@ -985,6 +997,114 @@ void test_the_acquisition_ends_in_a_stall(Pace pace) {
   CHECK(session.wait(50) == GC_ERR_TIMEOUT);
 }
 
+// What an application does after a disconnect, before it opens the camera
+// again.
+void close_after_disconnect(const Session& session) {
+  CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_IO);
+  CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  CHECK(EventFlush(session.event) == GC_ERR_SUCCESS);
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_ALL_DISCARD) == GC_ERR_SUCCESS);
+  CHECK(GCUnregisterEvent(session.stream, EVENT_NEW_BUFFER) == GC_ERR_SUCCESS);
+  BUFFER_HANDLE buffer = nullptr;
+  while (DSGetBufferID(session.stream, 0, &buffer) == GC_ERR_SUCCESS) {
+    CHECK(DSRevokeBuffer(session.stream, buffer, nullptr, nullptr) ==
+          GC_ERR_SUCCESS);
+  }
+  CHECK(DSClose(session.stream) == GC_ERR_SUCCESS);
+  // The camera is what does not answer, so a new stream changes nothing.
+  CHECK(session.read_width() == GC_ERR_IO);
+  CHECK(DevClose(session.device) == GC_ERR_SUCCESS);
+}
+
+// The condition of issue 9: only the first acquisition ends in a disconnect.
+void test_a_disconnect_and_opening_again() {
+  const With settings(
+      {Pace::kWait,
+       {{4, FaultKind::kDrop, 0, 1}, {5, FaultKind::kDisconnect, 0, 1}}});
+  const std::filesystem::path path = "gentl_test.jsonl";
+  CHECK(Producer::instance().log.open(path));
+  Session session;
+  session.add_buffers(8);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  CHECK(session.waiting_images() == 3);
+  CHECK(receive_numbers(session, 3) == std::vector<std::uint64_t>({1, 2, 3}));
+  // It begins when the application asks for the next image, as a stall does.
+  CHECK(session.read_width() == GC_ERR_SUCCESS);
+  CHECK(session.wait(GENTL_INFINITE) == GC_ERR_IO);
+  CHECK(session.wait(0) == GC_ERR_IO);
+  CHECK(session.waiting_images() == 0);
+  CHECK(session.read_width() == GC_ERR_IO);
+  CHECK(session.write(Register::kWidth, 320) == GC_ERR_IO);
+  close_after_disconnect(session);
+
+  session.open_camera();
+  session.add_buffers(8);
+  CHECK(session.start_stream(1000) == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  for (std::uint64_t number = 1; number <= 1000; ++number) {
+    CHECK(session.receive_number() == number);
+  }
+  CHECK(content(path) ==
+        R"({"start": 1, "frame": 4, "kind": "drop"}
+{"start": 1, "frame": 5, "kind": "disconnect"}
+)");
+  Producer::instance().log.close();
+  CHECK(std::filesystem::remove(path));
+}
+
+void test_a_disconnect_comes_at_each_start() {
+  const With settings({Pace::kWait, {{2, FaultKind::kDisconnect}}});
+  Session session;
+  for (int i = 0; i < 2; ++i) {
+    session.add_buffers(2);
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    CHECK(session.receive_number() == 1);
+    CHECK(session.wait(0) == GC_ERR_IO);
+    // Without opening the camera again, no acquisition begins.
+    CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_IO);
+    CHECK(session.wait(0) == GC_ERR_IO);
+    close_after_disconnect(session);
+    session.open_camera();
+  }
+  CHECK(Producer::instance().starts == 2);
+}
+
+// The images that wait for the application still arrive.
+void test_realtime_delivers_the_images_before_a_disconnect() {
+  const With settings({Pace::kRealtime, {{3, FaultKind::kDisconnect}}},
+                      test_clock);
+  Session session;
+  session.add_buffers(5);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  move_clock_past(test_clock_ns, 10);
+  CHECK(session.waiting_images() == 2);
+  CHECK(session.receive_number() == 1);
+  CHECK(session.read_width() == GC_ERR_SUCCESS);
+  CHECK(session.receive_number() == 2);
+  CHECK(session.read_width() == GC_ERR_IO);
+  CHECK(session.wait(0) == GC_ERR_IO);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+  close_after_disconnect(session);
+}
+
+void test_a_disconnect_ends_a_wait() {
+  const With settings({Pace::kRealtime, {{3, FaultKind::kDisconnect}}});
+  const Session session;
+  session.add_buffers(3);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(session.number_in(session.receive(10'000)) == 1);
+  CHECK(session.number_in(session.receive(10'000)) == 2);
+  CHECK(session.wait(10'000) == GC_ERR_IO);
+  CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
+}
+
 }  // namespace
 
 int main() {
@@ -1019,4 +1139,8 @@ int main() {
   test_realtime_goes_on_after_a_stall();
   test_the_acquisition_ends_in_a_stall(Pace::kWait);
   test_the_acquisition_ends_in_a_stall(Pace::kRealtime);
+  test_a_disconnect_and_opening_again();
+  test_a_disconnect_comes_at_each_start();
+  test_realtime_delivers_the_images_before_a_disconnect();
+  test_a_disconnect_ends_a_wait();
 }

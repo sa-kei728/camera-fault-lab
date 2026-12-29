@@ -80,6 +80,9 @@ void require(const T* pointer, const char* name) {
   }
 }
 
+// Throws when the camera is disconnected.
+void require_answer(const Producer& producer);
+
 // Throws when a list of one entry has no entry with this index.
 void require_only_index(std::uint32_t index);
 
