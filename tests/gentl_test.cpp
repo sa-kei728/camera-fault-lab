@@ -851,6 +851,140 @@ void test_waiting_ends() {
   CHECK(closed == GC_ERR_ABORT || closed == GC_ERR_INVALID_HANDLE);
 }
 
+// The numbers of the condition of issue 8, with the real clock.
+void test_a_stall_begins_with_the_wait() {
+  const With settings({Pace::kWait, {{2, FaultKind::kStall, 0, 0, 1500}}});
+  const Session session;
+  session.add_buffers(2);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  check_image(session, session.receive(), 1);
+  // The work of the application on the first image.
+  std::this_thread::sleep_for(std::chrono::milliseconds(600));
+
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(session.wait(1000) == GC_ERR_TIMEOUT);
+  CHECK(session.number_in(session.receive(1000)) == 2);
+  CHECK(std::chrono::steady_clock::now() - start >=
+        std::chrono::milliseconds(1500));
+}
+
+void test_a_stall_as_long_as_the_wait_is_no_timeout() {
+  const With settings({Pace::kWait, {{1, FaultKind::kStall, 0, 0, 20}}});
+  const Session session;
+  session.add_buffers(1);
+  for (int i = 0; i < 10; ++i) {
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    BUFFER_HANDLE buffer = session.receive(20);
+    CHECK(session.number_in(buffer) == 1);
+    CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+    CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+    CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  }
+}
+
+std::uint64_t time_in(const Session& session, BUFFER_HANDLE buffer) {
+  return session.about<std::uint64_t>(buffer, BUFFER_INFO_TIMESTAMP_NS);
+}
+
+void test_wait_goes_on_after_a_stall() {
+  const With settings({Pace::kWait,
+                       {{3, FaultKind::kDrop},
+                        {4, FaultKind::kStall, 0, 0, 1500},
+                        {5, FaultKind::kStall, 0, 0, 500}}},
+                      test_clock);
+  const std::filesystem::path path = "gentl_test.jsonl";
+  CHECK(Producer::instance().log.open(path));
+  const Session session;
+  session.add_buffers(6);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  // Only the images before the stall come without waiting.
+  CHECK(session.waiting_images() == 2);
+  CHECK(session.receive_number() == 1);
+  CHECK(session.receive_number() == 2);
+  // However long the application works, nothing begins before it asks again.
+  test_clock_ns += 60'000'000'000;
+  CHECK(content(path).empty());
+
+  CHECK(session.waiting_images() == 0);
+  CHECK(content(path) ==
+        R"({"start": 1, "frame": 3, "kind": "drop"}
+{"start": 1, "frame": 4, "kind": "stall", "ms": 1500}
+)");
+  test_clock_ns += 1'499'999'999;
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+  test_clock_ns += 1;
+  CHECK(session.waiting_images() == 1);
+  BUFFER_HANDLE buffer = session.receive(0);
+  CHECK(session.number_in(buffer) == 4);
+  CHECK(time_in(session, buffer) == 1'633'333'333U);
+
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+  test_clock_ns += 500'000'000;
+  buffer = session.receive(0);
+  CHECK(session.number_in(buffer) == 5);
+  CHECK(time_in(session, buffer) == 2'166'666'667U);
+  // The stalls are over.
+  buffer = session.receive(0);
+  CHECK(session.number_in(buffer) == 6);
+  CHECK(time_in(session, buffer) == 2'200'000'000U);
+  Producer::instance().log.close();
+  CHECK(std::filesystem::remove(path));
+}
+
+void test_realtime_goes_on_after_a_stall() {
+  const With settings({Pace::kRealtime, {{3, FaultKind::kStall, 0, 0, 1000}}},
+                      test_clock);
+  const Session session;
+  session.add_buffers(5);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  const std::uint64_t start = test_clock_ns;
+  // The stall counts from the time of the image, although nobody asked then.
+  test_clock_ns = start + 1'099'999'999;
+  CHECK(session.count(STREAM_INFO_NUM_STARTED) == 2);
+  CHECK(session.waiting_images() == 2);
+  test_clock_ns = start + 1'100'000'000;
+  CHECK(session.waiting_images() == 3);
+  move_clock_past(start + 1'000'000'000, 4);
+  CHECK(session.waiting_images() == 4);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+  CHECK(session.receive_number() == 1);
+  CHECK(session.receive_number() == 2);
+  BUFFER_HANDLE third = session.receive();
+  CHECK(session.number_in(third) == 3);
+  CHECK(time_in(session, third) == 1'100'000'000);
+  CHECK(session.receive_number() == 4);
+}
+
+// The acquisition ends in a stall of 10 seconds, with a call that waits.
+void test_the_acquisition_ends_in_a_stall(Pace pace) {
+  const With settings({pace, {{1, FaultKind::kStall, 0, 0, 10'000}}});
+  const Session session;
+  session.add_buffers(1);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  GC_ERROR result = GC_ERR_SUCCESS;
+  std::thread waiting([&] { result = session.wait(GENTL_INFINITE); });
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+  CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  CHECK(EventKill(session.event) == GC_ERR_SUCCESS);
+  waiting.join();
+  CHECK(result == GC_ERR_ABORT);
+  CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
+
+  // Nothing of the stall is left, and the next start has its own.
+  CHECK(session.wait(1) == GC_ERR_TIMEOUT);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  CHECK(session.wait(50) == GC_ERR_TIMEOUT);
+}
+
 }  // namespace
 
 int main() {
@@ -879,4 +1013,10 @@ int main() {
   test_missing_functions();
   test_small_buffer_is_refused();
   test_waiting_ends();
+  test_a_stall_begins_with_the_wait();
+  test_a_stall_as_long_as_the_wait_is_no_timeout();
+  test_wait_goes_on_after_a_stall();
+  test_realtime_goes_on_after_a_stall();
+  test_the_acquisition_ends_in_a_stall(Pace::kWait);
+  test_the_acquisition_ends_in_a_stall(Pace::kRealtime);
 }

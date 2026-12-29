@@ -71,6 +71,8 @@ void test_lines_of_the_log() {
         R"({"start": 2, "frame": 200, "kind": "incomplete", "filled": 0.5})");
   CHECK(log_line({1, FaultKind::kIncomplete, 0, 0}, 3) ==
         R"({"start": 3, "frame": 1, "kind": "incomplete", "filled": 0})");
+  CHECK(log_line({300, FaultKind::kStall, 0, 0, 1500}, 1) ==
+        R"({"start": 1, "frame": 300, "kind": "stall", "ms": 1500})");
 }
 
 std::string content(const std::filesystem::path& path) {

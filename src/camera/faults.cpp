@@ -50,6 +50,9 @@ std::string log_line(const Fault& fault, std::uint64_t start) {
     case FaultKind::kIncomplete:
       return line + R"(, "kind": "incomplete", "filled": )" +
              to_text(fault.filled) + "}";
+    case FaultKind::kStall:
+      return line + R"(, "kind": "stall", "ms": )" +
+             std::to_string(fault.stall_ms) + "}";
   }
   return line + "}";
 }

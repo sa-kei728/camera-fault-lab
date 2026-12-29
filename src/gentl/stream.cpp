@@ -16,7 +16,7 @@ namespace {
 constexpr std::size_t kMinimumBuffers = 1;
 constexpr std::size_t kBufferAlignment = 1;
 
-Info stream_info(const Producer& producer, STREAM_INFO_CMD command) {
+Info stream_info(Producer& producer, STREAM_INFO_CMD command) {
   const Stream& stream = producer.stream;
   switch (command) {
     case STREAM_INFO_ID:

@@ -1,7 +1,9 @@
 // The functions for events. The only one is that a new image is in a buffer.
 #include <GenTL.h>
 
+#include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstring>
 
 #include "gentl/call.h"
@@ -22,6 +24,21 @@ void require_new_buffer(const Producer& producer, EVENTSRC_HANDLE source,
   }
 }
 
+void throw_if_cancelled(Stream& stream) {
+  if (!stream.event_registered) {
+    throw Failure(GC_ERR_ABORT, "the event was unregistered");
+  }
+  if (stream.kills > 0) {
+    --stream.kills;
+    throw Failure(GC_ERR_ABORT, "EventKill ended the wait");
+  }
+}
+
+[[noreturn]] void throw_timeout(Stream& stream) {
+  throw_if_cancelled(stream);
+  throw Failure(GC_ERR_TIMEOUT, "no image arrived in time");
+}
+
 // Returns when an image is ready, and throws when the wait ends without one.
 void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
                     std::uint64_t timeout_ms) {
@@ -29,33 +46,38 @@ void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
     return !producer.stream.event_registered || producer.stream.kills > 0 ||
            producer.images_ready() > 0;
   };
+  // A stall can begin here. It has to begin before the time of this wait does:
+  // then a stall that is as long as the wait always ends in time.
+  bool ended = has_ended();
   using Clock = std::chrono::steady_clock;
   const Clock::time_point start = Clock::now();
   const bool is_endless =
       timeout_ms > static_cast<std::uint64_t>(kLongestWait.count());
   const std::chrono::milliseconds timeout =
       is_endless ? kLongestWait : std::chrono::milliseconds(timeout_ms);
-  while (!has_ended()) {
+  while (!ended) {
     std::chrono::nanoseconds left = kLongestWait;
     if (!is_endless) {
       left = start + timeout - Clock::now();
     }
     if (left <= std::chrono::nanoseconds::zero()) {
-      throw Failure(GC_ERR_TIMEOUT, "no image arrived in time");
+      throw_timeout(producer.stream);
     }
-    producer.changed.wait_for(lock, producer.until_next_image(left));
+    const std::chrono::nanoseconds next =
+        producer.until_next_image().value_or(kLongestWait);
+    const std::cv_status status =
+        producer.changed.wait_for(lock, std::min(left, next));
+    // Not even when the computer woke up so late that the image is there now.
+    if (next > left && status == std::cv_status::timeout) {
+      throw_timeout(producer.stream);
+    }
     producer.catch_up();
+    ended = has_ended();
   }
-  if (!producer.stream.event_registered) {
-    throw Failure(GC_ERR_ABORT, "the event was unregistered");
-  }
-  if (producer.stream.kills > 0) {
-    --producer.stream.kills;
-    throw Failure(GC_ERR_ABORT, "EventKill ended the wait");
-  }
+  throw_if_cancelled(producer.stream);
 }
 
-Info event_info(const Producer& producer, EVENT_INFO_CMD command) {
+Info event_info(Producer& producer, EVENT_INFO_CMD command) {
   switch (command) {
     case EVENT_EVENT_TYPE:
       return std::int32_t{EVENT_NEW_BUFFER};
