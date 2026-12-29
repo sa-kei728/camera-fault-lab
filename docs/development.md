@@ -62,6 +62,8 @@ python3 scripts/package.py
 
 This writes a zip file for others into `build/package/`. It has the `.cti` file, the samples of the settings file, and the licenses, also those of yaml-cpp and `GenTL.h`. `GenTL.h` itself is not in it.
 
+The files of a release come from the CI, and not from a PC. For each commit on `main`, the CI makes the zip files for Linux and Windows after the tests, unpacks them, tests the camera in them, and keeps them for 90 days.
+
 ## Editor
 
 Visual Studio Code offers the recommended extensions when it opens the folder. Build once first, so that it finds `GenTL.h`.

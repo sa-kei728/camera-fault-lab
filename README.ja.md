@@ -13,7 +13,7 @@
 - **停止(stall):** 指定した時間、画像が届かない。
 - **切断(disconnect):** カメラが応答しなくなる。
 
-**状態:** 最初のバージョン(v0.1)の要求仕様が確定し、カメラをアプリから使えるようになりました。画像の大きさなどの[機能](docs/ja/interfaces/camera.md)を、読み書きできます。どの画像で失敗を起こすかは、[設定ファイル](docs/ja/interfaces/settings.md)に書きます。画像の抜けがなぜ問題かは、[2つの録画アプリ](samples/)が示します。リリースはまだありません。作業は[Issue](https://github.com/sa-kei728/camera-fault-lab/issues)で進めます。
+**状態:** 最初のバージョン(v0.1)の要求仕様が確定し、カメラをアプリから使えるようになりました。画像の大きさなどの[機能](docs/ja/interfaces/camera.md)を、読み書きできます。どの画像で失敗を起こすかは、[設定ファイル](docs/ja/interfaces/settings.md)に書きます。画像の抜けがなぜ問題かは、[2つの録画アプリ](samples/)が示します。各バージョンのファイルは[リリース](https://github.com/sa-kei728/camera-fault-lab/releases)にあります。作業は[Issue](https://github.com/sa-kei728/camera-fault-lab/issues)で進めます。
 
 このプロジェクトはGenICamへの準拠を名乗るものではなく、EMVAとは無関係です。規格書とGenTL.hは、このリポジトリに入れません。
 
@@ -27,6 +27,12 @@
 - **自分の画像:** 動画の再生や、写真の表示はできません。
 
 ## はじめに
+
+### リリースしたバージョンを使う
+
+[リリース](https://github.com/sa-kei728/camera-fault-lab/releases)から、使うシステムのzipファイルを取得して展開します。`CAMERA_FAULT_CONFIG` に[設定ファイル](docs/ja/interfaces/settings.md)(zipファイルの中の `samples/drop.yaml` など)を指定し、アプリに `camera_fault_lab.cti` を読み込ませてください。Linux用のファイルは、Ubuntu 24.04でビルドしています。Windows用のファイルには署名がないため、[スマート アプリ コントロール](docs/ja/development.md#windows-11のスマート-アプリ-コントロール)が止めることがあります。
+
+この後の手順では、ソースからビルドします。
 
 ### 前提条件
 
