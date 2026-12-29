@@ -60,6 +60,7 @@ add_library(gentl OBJECT
   src/gentl/not_implemented.cpp
   src/gentl/port.cpp
   src/gentl/producer.cpp
+  src/gentl/stay_loaded.cpp
   src/gentl/stream.cpp)
 target_compile_definitions(gentl PUBLIC GCTLIDLL)
 target_include_directories(gentl SYSTEM PUBLIC "${GENTL_INCLUDE_DIR}")
@@ -68,6 +69,10 @@ target_link_libraries(gentl PUBLIC camera Threads::Threads)
 add_library(camera_fault_lab MODULE)
 target_link_libraries(camera_fault_lab PRIVATE gentl)
 set_target_properties(camera_fault_lab PROPERTIES PREFIX "" SUFFIX ".cti")
+if(NOT WIN32)
+  # Keep it in memory. src/gentl/stay_loaded.h says why.
+  target_link_options(camera_fault_lab PRIVATE LINKER:-z,nodelete)
+endif()
 
 enable_testing()
 
