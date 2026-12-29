@@ -70,7 +70,7 @@ void begin(Producer& producer) {
       throw SettingsError(log.u8string() + ": cannot write the log");
     }
   } catch (const SettingsError& error) {
-    std::cerr << kSystemId << ": " << error.what() << std::endl;
+    std::cerr << kSystemId << ": " << error.what() << '\n';
     throw;
   }
 }

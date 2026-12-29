@@ -39,10 +39,13 @@ constexpr Names<std::uint32_t, 3> kPatterns = {
      {"counter", kTestPatternFrameCounter}}};
 
 // A mistake, before it is known in which file.
-struct Mistake {
-  int line;  // from 1
-  std::string reason;
+struct Mistake : std::runtime_error {
+  Mistake(int line_from_1, const std::string& reason)
+      : std::runtime_error(reason), line(line_from_1) {}
+  int line;
 };
+
+std::string quoted(const std::string& text) { return "\"" + text + "\""; }
 
 int line_of(const YAML::Mark& mark) { return mark.line + 1; }
 
@@ -76,7 +79,8 @@ Items items_of(const YAML::Node& map, int line, const std::string& owner,
     const int entry_line = line_of(entry.first.Mark());
     const std::string name = entry.first.IsScalar() ? entry.first.Scalar() : "";
     if (std::find(known.begin(), known.end(), name) == known.end()) {
-      throw Mistake{entry_line, "unknown name \"" + name + "\" in " + owner};
+      throw Mistake{entry_line,
+                    "unknown name " + quoted(name) + " in " + owner};
     }
     if (!items.emplace(name, Item{name, entry.second, entry_line}).second) {
       throw Mistake{entry_line, name + " is there twice"};
@@ -130,7 +134,7 @@ Number number_in(const Range& range, const Item& item) {
   const std::string text = item.text();
   const auto number = to_number<Number>(text);
   if (!number || !range.contains(*number)) {
-    item.refuse("has to be " + to_text(range) + ", not \"" + text + "\"");
+    item.refuse("has to be " + to_text(range) + ", not " + quoted(text));
   }
   return *number;
 }
@@ -140,7 +144,7 @@ std::uint64_t count_from_1(const Item& item) {
   const std::string text = item.text();
   const auto number = to_number<std::uint64_t>(text);
   if (!number || *number == 0) {
-    item.refuse("has to be an integer of 1 or more, not \"" + text + "\"");
+    item.refuse("has to be an integer of 1 or more, not " + quoted(text));
   }
   return *number;
 }
@@ -156,7 +160,7 @@ Value one_of(const Names<Value, Count>& names, const Item& item) {
     all += all.empty() ? "" : ", ";
     all += name;
   }
-  item.refuse("has to be one of " + all + ", not \"" + text + "\"");
+  item.refuse("has to be one of " + all + ", not " + quoted(text));
 }
 
 CameraSettings camera_of(const Item& item) {
@@ -321,7 +325,7 @@ Settings parse_settings(const std::string& text, const Path& file) {
   try {
     return parse(text, file);
   } catch (const Mistake& mistake) {
-    throw error(mistake.line, mistake.reason);
+    throw error(mistake.line, mistake.what());
   } catch (const YAML::Exception& exception) {
     throw error(line_of(exception.mark), exception.msg);
   }

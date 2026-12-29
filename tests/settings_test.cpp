@@ -118,11 +118,11 @@ void test_names_that_are_there_twice() {
 }
 
 void test_values_out_of_range() {
-  const std::string width = " an integer from 64 to 4096 in steps of 8, not \"";
+  const std::string width =
+      "1: width has to be an integer from 64 to 4096 in steps of 8, not \"";
   // 0100 is 100, and not 64 as in YAML 1.1.
   for (const std::string text : {"56", "641", "4104", "0100", "64.0", "-64"}) {
-    CHECK(refused("camera: {width: " + text + "}",
-                  "1: width has to be" + width + text + "\""));
+    CHECK(refused("camera: {width: " + text + "}", width + text + "\""));
   }
   CHECK(refused("camera: {height: 481}",
                 "1: height has to be an integer from 64 to 4096 in steps of 2, "
@@ -193,16 +193,19 @@ void test_items_that_do_not_fit_the_kind() {
                 "2: filled does not belong to stall"));
 }
 
+// Two failures of image 7, each with more items or none.
+std::string two_failures(const char* first, const char* second) {
+  return std::string("faults:\n  - {frame: 7, kind: drop") + first +
+         "}\n  - {frame: 7, kind: disconnect" + second + "}\n";
+}
+
 void test_two_failures_of_one_image() {
-  const std::string first = "faults:\n  - {frame: 7, kind: drop";
-  const std::string second = "}\n  - {frame: 7, kind: disconnect";
   const std::string refusal = "3: image 7 has two failures at the same start";
-  CHECK(refused(first + second + "}\n", refusal));
-  CHECK(refused(first + ", start: 1" + second + "}\n", refusal));
-  CHECK(refused(first + second + ", start: 2}\n", refusal));
-  CHECK(refused(first + ", start: 2" + second + ", start: 2}\n", refusal));
-  CHECK(parse(first + ", start: 1" + second + ", start: 2}\n").faults.size() ==
-        2);
+  CHECK(refused(two_failures("", ""), refusal));
+  CHECK(refused(two_failures(", start: 1", ""), refusal));
+  CHECK(refused(two_failures("", ", start: 2"), refusal));
+  CHECK(refused(two_failures(", start: 2", ", start: 2"), refusal));
+  CHECK(parse(two_failures(", start: 1", ", start: 2")).faults.size() == 2);
 }
 
 void test_values_of_another_form() {
