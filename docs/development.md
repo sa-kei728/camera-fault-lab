@@ -20,6 +20,8 @@ The result is `build/linux/camera_fault_lab.cti`, or `build/windows/Release/came
 
 The first build gets `GenTL.h`, and the schema that a test checks the description XML with, from the [GenICam package](https://www.emva.org/standards-technology/genicam/genicam-downloads/) on the site of the EMVA, and checks their hashes. These are two requests for 19 KB together, and later builds do not send them again. If the site refuses, wait at least until the next day, or take the files from the package yourself: `build/gentl/GenTL.h` and `build/gentl/GenApiSchema_Version_1_1.xsd`. Never commit them.
 
+It also gets the source of yaml-cpp, 1 MB, from [its release on GitHub](https://github.com/jbeder/yaml-cpp/releases/tag/yaml-cpp-0.9.0), checks its hash, and builds it into the `.cti` file. The source stays in `build/yaml-cpp/`, and nothing is installed.
+
 ## Test
 
 The tests with Harvester need some packages. Put them into an environment of their own once:

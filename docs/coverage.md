@@ -46,10 +46,10 @@ These tests set the failures in the code. Open: the same with a settings file an
 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
-| CFG-01 | An environment variable names the settings file | Open: [issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
-| CFG-02 | A mistake in the settings is an error | Open: [issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
-| CFG-03 | The reason and the line go to the standard error output | Open: [issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
-| CFG-04 | The path may have Japanese characters and spaces | Open: [issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
+| CFG-01 | An environment variable names the settings file | `check_with_settings` and `check_without_settings` with Harvester; `settings_test` |
+| CFG-02 | A mistake in the settings is an error | `check_mistakes` tries the four kinds with Harvester; `settings_test` tries more of each |
+| CFG-03 | The reason and the line go to the standard error output | `check_mistakes` compares the text |
+| CFG-04 | The path may have Japanese characters and spaces | `check_with_settings` and `check_mistakes` use such a folder, also in the CI on Windows |
 
 ## Quality and publication
 
@@ -58,8 +58,8 @@ These tests set the failures in the code. Open: the same with a settings file an
 | QLT-01 | Ten runs with the same settings are the same | `test_ten_runs_are_the_same`. Open: with a settings file and Harvester, [issue 10](https://github.com/sa-kei728/camera-fault-lab/issues/10) |
 | QLT-02 | The same tests pass on Linux and Windows | The CI runs all tests on Ubuntu and Windows Server. [The record for Windows 11](../notes/windows-11.md) (Japanese only) says why that is enough |
 | QLT-03 | One command builds, and one tests | `scripts/build.py` and `scripts/test.py`, also in the CI |
-| QLT-04 | The camera does not need the part of GenTL | `camera_test` and `faults_test` are built without it |
+| QLT-04 | The camera does not need the part of GenTL | `camera_test`, `faults_test`, and `settings_test` are built without it |
 | QLT-05 | A GenTL function that is missing returns an error | `test_missing_functions` calls all of them |
 | PUB-01 | The standards and `GenTL.h` are not in the repository | `scripts/check_files.py` in the CI, and `test_check_files.py` tests that check |
 | PUB-02 | The README claims no conformance and no connection with the EMVA | The [README](../README.md) says so in its overview. It is read again before the release |
-| PUB-03 | What is delivered has the license of yaml-cpp | Open: [issue 11](https://github.com/sa-kei728/camera-fault-lab/issues/11), after the settings file |
+| PUB-03 | What is delivered has the license of yaml-cpp | Open: [issue 11](https://github.com/sa-kei728/camera-fault-lab/issues/11) |

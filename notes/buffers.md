@@ -40,4 +40,4 @@
 - `realtime`: 上のとおりに抜ける。実物に近い。
 - `wait`: 入力キューが空なら、空くまで次の画像を作らない。PCの速さに関係なく同じ結果になるので、自動の試験に向く。
 
-今の `.cti` は `wait` で動く。`realtime` を選べるようにするのは、設定ファイルを読むIssue 6。それまで `realtime` は、GenTLの関数を直接呼ぶ `tests/gentl_test.cpp` だけが使う。
+どちらで動くかは、[設定ファイル](../docs/ja/interfaces/settings.md)の `pace` で選ぶ。省くと `realtime` になる。

@@ -2,7 +2,7 @@
 
 [日本語](../ja/interfaces/camera.md)
 
-What an application sees of the virtual camera. [docs/requirements.md](../requirements.md) (Japanese only) says why, and what v0.1 will add. The settings file does not exist yet, and there is one fixed failure: [the dropped image](#the-dropped-image).
+What an application sees of the virtual camera. [docs/requirements.md](../requirements.md) (Japanese only) says why. [The settings file](settings.md) says which images fail, and the values at the start. "At first" below means without that file.
 
 ## The file
 
@@ -39,9 +39,10 @@ The registers are little endian. An integer is unsigned and 4 bytes long, and a 
 
 - The numbers start at 1 at each start of the acquisition, and go up by 1. An application reads them as the frame ID of the buffer.
 - The pixels depend only on the pattern, the size, and the number.
-- An image is made when the application waits for it, the stream and the camera have both started, and a buffer is in the queue. No frame rate holds it back, and no image is lost because the application is slow. So `STREAM_INFO_NUM_UNDERRUN` stays 0.
-
-The code also has a second pace, at which images come at the frame rate and are lost when no buffer is free. An application cannot choose it before the settings file exists.
+- Images come when the stream and the camera have both started. [The pace](settings.md#pace) in the settings file says when each one is made.
+- With `realtime`, which is the pace at first, an image is lost when no buffer is in the queue. `STREAM_INFO_NUM_UNDERRUN` counts these images.
+- With `wait`, an image is made when the application waits for it and a buffer is in the queue. No frame rate holds it back, and `STREAM_INFO_NUM_UNDERRUN` stays 0.
+- `STREAM_INFO_NUM_STARTED` counts an image that the settings file drops, and `STREAM_INFO_NUM_DELIVERED` does not.
 
 ### The patterns
 
@@ -53,11 +54,7 @@ The number in `FrameCounter` has at least 6 digits, with zeros in front. They ar
 
 ### The time
 
-The timestamp of a buffer is number ÷ `AcquisitionFrameRate`, in nanoseconds from the start of the acquisition. It does not depend on when the application asks, so it is the same in each run. `BUFFER_INFO_TIMESTAMP` and `BUFFER_INFO_TIMESTAMP_NS` return the same value.
-
-### The dropped image
-
-The camera makes image 10 of each acquisition, but does not deliver it. The application gets no error: image 11 comes after image 9, and only the number shows the gap. `STREAM_INFO_NUM_STARTED` counts the dropped image, and `STREAM_INFO_NUM_DELIVERED` does not.
+The timestamp of a buffer is number ÷ `AcquisitionFrameRate`, in nanoseconds from the start of the acquisition, plus the time of the stalls so far. It does not depend on when the application asks, so it is the same in each run. `BUFFER_INFO_TIMESTAMP` and `BUFFER_INFO_TIMESTAMP_NS` return the same value.
 
 ## Errors
 

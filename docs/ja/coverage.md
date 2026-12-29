@@ -46,10 +46,10 @@
 
 | ID | 要求 | 試験と記録 |
 | --- | --- | --- |
-| CFG-01 | 環境変数で、設定ファイルを指定する | 未完: [Issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
-| CFG-02 | 設定の誤りは、エラーにする | 未完: [Issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
-| CFG-03 | 理由と行番号を、標準エラー出力に書く | 未完: [Issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
-| CFG-04 | パスに、日本語や空白があってもよい | 未完: [Issue 6](https://github.com/sa-kei728/camera-fault-lab/issues/6) |
+| CFG-01 | 環境変数で、設定ファイルを指定する | Harvesterを使う `check_with_settings` と `check_without_settings`、`settings_test` |
+| CFG-02 | 設定の誤りは、エラーにする | `check_mistakes` が、4種類をHarvesterで試す。`settings_test` が、それぞれをさらに細かく試す |
+| CFG-03 | 理由と行番号を、標準エラー出力に書く | `check_mistakes` が、出力の文字列を比べる |
+| CFG-04 | パスに、日本語や空白があってもよい | `check_with_settings` と `check_mistakes` が、そのようなフォルダーを使う。WindowsのCIでも試す |
 
 ## 品質と公開
 
@@ -58,8 +58,8 @@
 | QLT-01 | 同じ設定で10回動かすと、同じ結果になる | `test_ten_runs_are_the_same`。未完: 設定ファイルとHarvesterでの確認は、[Issue 10](https://github.com/sa-kei728/camera-fault-lab/issues/10) |
 | QLT-02 | LinuxとWindowsで、同じ試験が通る | CIが、UbuntuとWindows Serverですべての試験を動かす。Windows 11での確認をこれで代える理由は、[確認の記録](../../notes/windows-11.md)にある |
 | QLT-03 | ビルドと試験が、それぞれ1コマンドで済む | `scripts/build.py` と `scripts/test.py`。CIでも同じものを使う |
-| QLT-04 | カメラの中身が、GenTLの部分に頼らない | `camera_test` と `faults_test` は、GenTLの部分なしでビルドする |
+| QLT-04 | カメラの中身が、GenTLの部分に頼らない | `camera_test`、`faults_test`、`settings_test` は、GenTLの部分なしでビルドする |
 | QLT-05 | 未対応のGenTL関数は、エラーを返す | `test_missing_functions` が、すべて呼ぶ |
 | PUB-01 | 規格書と `GenTL.h` をリポジトリに入れない | CIの `scripts/check_files.py`。この検査そのものは、`test_check_files.py` が試す |
 | PUB-02 | READMEで準拠を名乗らず、EMVAと無関係であることを書く | [README](../../README.ja.md)の概要に書いた。公開の前に、もう一度読む |
-| PUB-03 | 配布物に、yaml-cppのライセンス表示を入れる | 未完: 設定ファイルの後に、[Issue 11](https://github.com/sa-kei728/camera-fault-lab/issues/11)で入れる |
+| PUB-03 | 配布物に、yaml-cppのライセンス表示を入れる | 未完: [Issue 11](https://github.com/sa-kei728/camera-fault-lab/issues/11)で入れる |
