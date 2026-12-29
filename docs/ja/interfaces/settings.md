@@ -77,6 +77,13 @@ faults:
 
 `wait` では、手前の画像がすべて渡った後、アプリが次の画像を求めた時に、停止や切断が始まります。
 
+### Harvesterでの失敗の見え方
+
+Harvester 1.4.3では、次の失敗の見え方が変わります。
+
+- `incomplete`: `fetch` はその画像を飛ばし、次の画像を返します。`try_fetch` は、時間切れと同じ `None` を返します。欠けた画像が来たことは、`Events.INCOMPLETE_BUFFER` のコールバックと、Harvesterのログの警告でしか分かりません。
+- `disconnect`: `fetch` が `IoException` を出します。`ImageAcquirer` の1回目の `destroy` も、カメラが停止の命令に答えないので同じ例外を出し、カメラは開いたままになります。`destroy` をもう一度呼び、`Harvester` の `update` を呼んでから、`ImageAcquirer` を作り直してください。`with` のブロックは、`destroy` を1回しか呼びません。
+
 ## 誤り
 
 ファイルに誤りがあると、カメラは起動しません。`GCInitLib` が `GC_ERR_ERROR` を返します。Harvesterでは例外が出ず、カメラの一覧が空になるだけです。そのため、理由をファイル名と行番号を付けて、標準エラー出力にも書きます。行番号が付かないのは、ファイルを読めないときだけです。

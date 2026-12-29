@@ -16,7 +16,7 @@
 | CAM-04 | 番号、時刻、大きさ、画素形式、書いた大きさを返す | `test_a_thousand_images` が、1枚ずつすべての値を確かめる。`test_size_of_images` |
 | CAM-05 | 空きバッファ不足の抜けを、失敗とは別に数える | `test_realtime_loses_images_without_a_buffer`、`test_an_image_without_a_buffer_has_no_failure` |
 | CAM-06 | 小さすぎるバッファは、撮影の開始で断る | `test_small_buffer_is_refused` で、1バイト小さいバッファを試す |
-| CAM-07 | 画像待ちや停止の途中でも、撮影を終えられる | `test_waiting_ends`。`test_the_acquisition_ends_in_a_stall` で、10秒の停止の途中でも1秒以内に終わる |
+| CAM-07 | 画像待ちや停止の途中でも、撮影を終えられる | `test_waiting_ends`。`test_the_acquisition_ends_in_a_stall` と `check_stop_in_a_stall` で、10秒の停止の途中でも1秒以内に終わる |
 | CAM-08 | 2回目に開くと断る | `test_second_open_is_refused`。`check_second_open` が、vikyの例外と比べる |
 
 ## 機能
@@ -32,15 +32,15 @@
 
 ## 失敗
 
-ここの試験は、失敗をコードの中で指定しています。未完: 設定ファイルで指定し、Harvesterで受け取る試験。`drop` と `incomplete` は[Issue 7](https://github.com/sa-kei728/camera-fault-lab/issues/7)、`stall` は[Issue 8](https://github.com/sa-kei728/camera-fault-lab/issues/8)、`disconnect` は[Issue 9](https://github.com/sa-kei728/camera-fault-lab/issues/9)で足します。
+名前が `check` で始まる試験は、設定ファイルで失敗を指定し、Harvesterで受け取ります。ほかの試験は、失敗をコードの中で指定します。
 
 | ID | 要求 | 試験と記録 |
 | --- | --- | --- |
-| FLT-01 | 4種類の失敗が、指定した番号で起きる | `test_failures_and_their_log`、`test_an_incomplete_image`、`test_a_stall_begins_with_the_wait`、`test_a_disconnect_comes_at_each_start` |
+| FLT-01 | 4種類の失敗が、指定した番号で起きる | `check_repeated_runs`、`check_fetch`、`test_failures_and_their_log`、`test_an_incomplete_image`、`test_a_stall_begins_with_the_wait`、`test_a_disconnect_comes_at_each_start` |
 | FLT-02 | 失敗を指定しなければ、起きない | `test_a_thousand_images` |
-| FLT-03 | 切断の後も、開き直せる | `test_a_disconnect_and_opening_again` |
-| FLT-04 | ログに、失敗を1行1件のJSONで残す | `test_failures_and_their_log`、`test_lines_of_the_log`、`test_the_log_is_a_file`、`test_the_log_goes_on_after_the_library_closes` |
-| FLT-05 | `start` で、失敗を起こす撮影の回を選べる | `test_a_disconnect_and_opening_again`、`test_each_start_can_have_its_own_failure` |
+| FLT-03 | 切断の後も、開き直せる | `check_opening_again`、`test_a_disconnect_and_opening_again` |
+| FLT-04 | ログに、失敗を1行1件のJSONで残す | `check_repeated_runs`、`test_failures_and_their_log`、`test_lines_of_the_log`、`test_the_log_is_a_file`、`test_the_log_goes_on_after_the_library_closes` |
+| FLT-05 | `start` で、失敗を起こす撮影の回を選べる | `check_repeated_runs`、`check_opening_again`、`test_a_disconnect_and_opening_again`、`test_each_start_can_have_its_own_failure` |
 
 ## 設定ファイル
 
@@ -55,7 +55,7 @@
 
 | ID | 要求 | 試験と記録 |
 | --- | --- | --- |
-| QLT-01 | 同じ設定で10回動かすと、同じ結果になる | `test_ten_runs_are_the_same`。未完: 設定ファイルとHarvesterでの確認は、[Issue 10](https://github.com/sa-kei728/camera-fault-lab/issues/10) |
+| QLT-01 | 同じ設定で10回動かすと、同じ結果になる | Harvesterを使う `check_repeated_runs`(遅いアプリも混ぜる)、`test_ten_runs_are_the_same` |
 | QLT-02 | LinuxとWindowsで、同じ試験が通る | CIが、UbuntuとWindows Serverですべての試験を動かす。Windows 11での確認をこれで代える理由は、[確認の記録](../../notes/windows-11.md)にある |
 | QLT-03 | ビルドと試験が、それぞれ1コマンドで済む | `scripts/build.py` と `scripts/test.py`。CIでも同じものを使う |
 | QLT-04 | カメラの中身が、GenTLの部分に頼らない | `camera_test`、`faults_test`、`settings_test` は、GenTLの部分なしでビルドする |

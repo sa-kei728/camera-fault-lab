@@ -16,7 +16,7 @@ A name that begins with `test_` or `check_` is a function in `tests/`. "Open" ma
 | CAM-04 | Each image has its number, time, size, format, and filled bytes | `test_a_thousand_images` looks at each value of each image; `test_size_of_images` |
 | CAM-05 | Images lost without a free buffer are counted apart from the failures | `test_realtime_loses_images_without_a_buffer`, `test_an_image_without_a_buffer_has_no_failure` |
 | CAM-06 | A buffer that is too small is refused at the start | `test_small_buffer_is_refused`, one byte too small |
-| CAM-07 | An acquisition can end during a wait or a stall | `test_waiting_ends`; `test_the_acquisition_ends_in_a_stall`, 10 seconds long, ends within 1 second |
+| CAM-07 | An acquisition can end during a wait or a stall | `test_waiting_ends`; `test_the_acquisition_ends_in_a_stall` and `check_stop_in_a_stall`, 10 seconds long, end within 1 second |
 | CAM-08 | Opening the camera a second time is refused | `test_second_open_is_refused`; `check_second_open` compares the error with that of viky |
 
 ## Features
@@ -32,15 +32,15 @@ A name that begins with `test_` or `check_` is a function in `tests/`. "Open" ma
 
 ## Failures
 
-These tests set the failures in the code. Open: the same with a settings file and Harvester, for `drop` and `incomplete` in [issue 7](https://github.com/sa-kei728/camera-fault-lab/issues/7), for `stall` in [issue 8](https://github.com/sa-kei728/camera-fault-lab/issues/8), and for `disconnect` in [issue 9](https://github.com/sa-kei728/camera-fault-lab/issues/9).
+The tests with names that begin with `check` use a settings file and Harvester. The others set the failures in the code.
 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
-| FLT-01 | The four kinds happen at the chosen numbers | `test_failures_and_their_log`, `test_an_incomplete_image`, `test_a_stall_begins_with_the_wait`, `test_a_disconnect_comes_at_each_start` |
+| FLT-01 | The four kinds happen at the chosen numbers | `check_repeated_runs`, `check_fetch`, `test_failures_and_their_log`, `test_an_incomplete_image`, `test_a_stall_begins_with_the_wait`, `test_a_disconnect_comes_at_each_start` |
 | FLT-02 | Without failures in the settings, none happens | `test_a_thousand_images` |
-| FLT-03 | After a disconnect, the camera can be opened again | `test_a_disconnect_and_opening_again` |
-| FLT-04 | The log has one line of JSON for each failure | `test_failures_and_their_log`, `test_lines_of_the_log`, `test_the_log_is_a_file`, `test_the_log_goes_on_after_the_library_closes` |
-| FLT-05 | `start` chooses the acquisition that fails | `test_a_disconnect_and_opening_again`, `test_each_start_can_have_its_own_failure` |
+| FLT-03 | After a disconnect, the camera can be opened again | `check_opening_again`, `test_a_disconnect_and_opening_again` |
+| FLT-04 | The log has one line of JSON for each failure | `check_repeated_runs`, `test_failures_and_their_log`, `test_lines_of_the_log`, `test_the_log_is_a_file`, `test_the_log_goes_on_after_the_library_closes` |
+| FLT-05 | `start` chooses the acquisition that fails | `check_repeated_runs`, `check_opening_again`, `test_a_disconnect_and_opening_again`, `test_each_start_can_have_its_own_failure` |
 
 ## Settings file
 
@@ -55,7 +55,7 @@ These tests set the failures in the code. Open: the same with a settings file an
 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
-| QLT-01 | Ten runs with the same settings are the same | `test_ten_runs_are_the_same`. Open: with a settings file and Harvester, [issue 10](https://github.com/sa-kei728/camera-fault-lab/issues/10) |
+| QLT-01 | Ten runs with the same settings are the same | `check_repeated_runs` with Harvester, also with a slow application; `test_ten_runs_are_the_same` |
 | QLT-02 | The same tests pass on Linux and Windows | The CI runs all tests on Ubuntu and Windows Server. [The record for Windows 11](../notes/windows-11.md) (Japanese only) says why that is enough |
 | QLT-03 | One command builds, and one tests | `scripts/build.py` and `scripts/test.py`, also in the CI |
 | QLT-04 | The camera does not need the part of GenTL | `camera_test`, `faults_test`, and `settings_test` are built without it |

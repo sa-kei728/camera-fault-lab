@@ -77,6 +77,13 @@ The acquisitions are counted from when the application loads the producer. Closi
 
 With `wait`, a stall or a disconnect begins when the application has all images before it and asks for the next one.
 
+### Failures with Harvester
+
+Harvester 1.4.3 shows some failures in its own way:
+
+- `incomplete`: `fetch` skips the image and returns the next one. `try_fetch` returns `None`, like at a timeout. Only a callback for `Events.INCOMPLETE_BUFFER`, and a warning in the log of Harvester, tell of the image.
+- `disconnect`: `fetch` raises `IoException`. So does the first `destroy` of the `ImageAcquirer`, because the camera does not take the command to stop, and the camera stays open. Call `destroy` again, then `update` of the `Harvester`, and create a new `ImageAcquirer`. A `with` block calls `destroy` only once.
+
 ## Mistakes
 
 The camera does not start when the file has a mistake: `GCInitLib` returns `GC_ERR_ERROR`. With Harvester there is no exception, only a list without cameras. So the reason is on the standard error output, too, with the file and the line. Only a file that cannot be read has no line:

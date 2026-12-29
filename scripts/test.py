@@ -37,6 +37,7 @@ def main() -> None:
         ],
         [sys.executable, str(TEST_DIR / "test_harvester.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_settings.py"), str(producer)],
+        [sys.executable, str(TEST_DIR / "test_failures.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_features.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_schema.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_recorders.py"), str(producer)],
