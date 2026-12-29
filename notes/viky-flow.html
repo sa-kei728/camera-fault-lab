@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widthを変えてから画像が届くまで (viky)</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #1c2430; --sub: #5a6675;
+  --line: #d5dbe3; --accent: #0b63b5; --on-accent: #ffffff; --soft: #e3eefa;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161c; --card: #1b2129; --text: #e7ecf2; --sub: #a3afbd;
+    --line: #35404d; --accent: #7db8f2; --on-accent: #0d1a28; --soft: #1f3347;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; padding: 20px 16px 48px; max-width: 960px;
+  background: var(--bg); color: var(--text);
+  font: 16px/1.8 system-ui, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+}
+h1 { font-size: 1.45rem; line-height: 1.4; margin: 0 0 8px; }
+h2 { font-size: 1.2rem; line-height: 1.5; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; overflow-wrap: anywhere; }
+.sub { color: var(--sub); font-size: .92rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 16px 0; }
+.width-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.width-row input { flex: 1 1 200px; min-height: 32px; accent-color: var(--accent); }
+.width-row output { font-weight: 700; font-size: 1.2rem; min-width: 3.2em; }
+.layout { display: grid; gap: 16px; }
+.layers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.layers li {
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 4px; text-align: center;
+  background: var(--card); color: var(--sub); font-size: .78rem; line-height: 1.4;
+}
+.layers li span { display: none; }
+.layers li.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.step { margin: 0; }
+.fact { background: var(--soft); border-radius: 8px; padding: 12px; margin: 12px 0 0; }
+.fact p:last-child { margin: 0; }
+.chain { list-style: none; margin: 12px 0; padding: 0; }
+.chain li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.chain li + li { margin-top: 26px; position: relative; }
+.chain li + li::before { content: "↓"; position: absolute; top: -28px; left: 14px; color: var(--accent); font-weight: 700; }
+.bytes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; max-width: 420px; }
+.bytes div { border: 1px solid var(--line); border-radius: 8px; text-align: center; padding: 6px 2px; }
+.bytes b { display: block; font: 700 1.3rem/1.4 ui-monospace, Consolas, monospace; }
+.bytes small { color: var(--sub); }
+.nav { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
+button {
+  font: inherit; min-height: 44px; padding: 6px 16px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
+}
+button.main { background: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#position { flex: 1; text-align: center; color: var(--sub); }
+.js .step[hidden] { display: none; }
+html:not(.js) .needs-js { display: none; }
+@media (min-width: 720px) {
+  .layout { grid-template-columns: 220px 1fr; align-items: start; }
+  .layers { grid-template-columns: 1fr; gap: 8px; position: sticky; top: 16px; }
+  .layers li { text-align: left; padding: 10px 12px; font-size: .95rem; }
+  .layers li span { display: block; font-weight: 400; font-size: .8rem; }
+}
+</style>
+</head>
+<body>
+<h1>Widthを変えてから画像が届くまで</h1>
+<p class="sub">公式の仮想カメラvikyを、Harvesterで動かしたときの流れ。「次へ」で1段ずつ進む。動かし方と、自作するときに要るものは <a href="viky-flow.md" style="color:var(--accent)">viky-flow.md</a> にある。</p>
+
+<div class="card needs-js">
+  <div class="width-row">
+    <label for="width">Width</label>
+    <input id="width" type="range" min="100" max="800" step="1" value="320">
+    <output id="width-out" for="width">320</output>
+  </div>
+  <p class="sub" style="margin:4px 0 0">動かすと、段4のバイトの並びと、段7の画像の大きさが変わる。</p>
+</div>
+
+<div class="layout">
+<ol class="layers" aria-label="今の段で働くところ">
+  <li data-layer="app">アプリ<span>samples/viky_grab.py</span></li>
+  <li data-layer="harvester">Harvester<span>手順をまとめる</span></li>
+  <li data-layer="genapi">GenApi<span>名前をレジスタに直す</span></li>
+  <li data-layer="gentl">GenTL<span>.ctiファイルの関数</span></li>
+  <li data-layer="camera">カメラ<span>レジスタと画像</span></li>
+</ol>
+
+<div>
+<section class="card step" data-layers="harvester gentl">
+  <h2>1. .ctiファイルを読み込み、カメラを探す</h2>
+  <p>.ctiファイルの中身は、決まった名前の関数を持つ共有ライブラリ (WindowsのDLLに当たるもの)。Harvesterはこれを読み込み、つながっているカメラを尋ねる。</p>
+  <p>vikyでは、本物のカメラの代わりに、.ctiファイルの中のプログラムがカメラとして答える。</p>
+  <div class="fact"><p><b>確かめたこと:</b> カメラが3台見つかった。このうち1台目を開く。</p></div>
+</section>
+
+<section class="card step" data-layers="harvester genapi gentl camera">
+  <h2>2. カメラから説明XMLを読む</h2>
+  <p>カメラは、自分の機能の説明書をXMLで持っている。置き場所を尋ねると、アドレスと長さが返る。そこを読むと、XMLの全体が手に入る。</p>
+  <p>GenApiはこのXMLから、<code>Width</code> などの機能の一覧を作る。アプリは、カメラごとの違いを知らなくても、名前で操作できる。</p>
+  <div class="fact"><p><b>確かめたこと:</b> 置き場所は <code>0xF0000000</code>、長さは <code>0xFB1F</code> (64287バイト)。</p></div>
+</section>
+
+<section class="card step" data-layers="genapi">
+  <h2>3. Widthという名前から、レジスタをたどる</h2>
+  <p>XMLの中では、名前が次の要素を指している。順にたどると、書き込む場所が決まる。</p>
+  <ol class="chain">
+    <li><b><code>Width</code></b> 利用者に見せる機能。100から800まで。値の置き場所は <code>Width_Val</code>。</li>
+    <li><b><code>Width_Val</code></b> レジスタ。アドレス <code>0x50000000</code>、4バイト、読み書きできる、リトルエンディアン。通り道は <code>Device</code>。</li>
+    <li><b><code>Device</code></b> カメラへの出入口 (ポート)。ここから先はGenTLの読み書きになる。</li>
+  </ol>
+</section>
+
+<section class="card step" data-layers="app genapi gentl camera">
+  <h2>4. 値をレジスタに書く</h2>
+  <p>アプリが <code>Width.value = <span data-out="width">320</span></code> とすると、GenApiが範囲を確かめ、4バイトに直して、<code>0x50000000</code> に書く。</p>
+  <div class="bytes" aria-label="レジスタの4バイト">
+    <div><b data-byte="0">40</b><small>×1</small></div>
+    <div><b data-byte="1">01</b><small>×256</small></div>
+    <div><b data-byte="2">00</b><small>×256²</small></div>
+    <div><b data-byte="3">00</b><small>×256³</small></div>
+  </div>
+  <p>16進数で、小さい桁のバイトが先に並ぶ (リトルエンディアン)。<span data-out="sum">64 + 1 × 256 = 320</span></p>
+  <div class="fact">
+    <p><b>確かめたこと:</b> 400から320に変えると、<code>90 01 00 00</code> が <code>40 01 00 00</code> になった。</p>
+    <p>801を入れると、GenApiがエラーにした。ところが、レジスタに直接5000を書くと、カメラは受け付けた。<b>範囲を守っているのはアプリの側で、vikyのレジスタは確かめていない。</b></p>
+    <p>直接書いた後も、GenApiのWidthは前の値を返した。GenApiは値を覚えていて、毎回はカメラに読みに行かない。</p>
+  </div>
+</section>
+
+<section class="card step" data-layers="harvester genapi gentl">
+  <h2>5. 画像の入れ物を用意する</h2>
+  <p>Harvesterは <code>PayloadSize</code> (レジスタ <code>0x5000000C</code>) を読み、その大きさのメモリ (バッファ) を用意する。それをGenTLに登録し、空きの列に並べてから、受け取りを始める。</p>
+  <p>このとき <code>TLParamsLocked</code> を1にする。「撮影中なので、大きさに関わる設定を変えないで」という印。</p>
+  <div class="fact">
+    <p><b>確かめたこと:</b> バッファは3つ。<code>PayloadSize</code> は10240080で、Widthを変えても同じだった。</p>
+    <p>vikyの印は、XMLの中だけの値で、Widthとつながっていない。そのため、印が1でもWidthを変えられた。</p>
+  </div>
+</section>
+
+<section class="card step" data-layers="harvester genapi gentl camera">
+  <h2>6. 撮影の開始を書く</h2>
+  <p>撮影の開始もレジスタへの書き込み。<code>AcquisitionStart</code> を実行すると、段3と同じようにたどって、<code>0x50000010</code> に1が書かれる。</p>
+  <p>カメラから見ると、設定も命令も「このアドレスに、この値が来た」という同じ形になる。</p>
+</section>
+
+<section class="card step" data-layers="app harvester gentl camera">
+  <h2>7. 画像が届く</h2>
+  <p>.ctiファイルが、並んでいるバッファに画像を書き、「新しい画像が入った」と知らせる。Harvesterはその知らせを待ち、アプリに渡す。</p>
+  <p>画像の大きさ: <b><span data-out="width">320</span> × 400画素 × 4バイト = <span data-out="size">512,000</span>バイト</b></p>
+  <p class="sub">画素の形式はRGBa8 (赤、緑、青、透明度が1バイトずつ)。</p>
+  <div class="fact">
+    <p><b>確かめたこと:</b> Widthが100、320、640、800のとき、この式のとおりの大きさで届いた。</p>
+    <p>撮影中に320から640に変えると、次に受け取った画像から640になった。</p>
+  </div>
+</section>
+
+<section class="card step" data-layers="app harvester gentl camera">
+  <h2>8. バッファを返し、止める</h2>
+  <p>アプリが画像を使い終わると、バッファは空きの列に戻り、次の画像に使われる。返さないと、カメラは画像を入れる場所がなくなる。</p>
+  <p>止めるときは、<code>AcquisitionStop</code> を実行し、<code>TLParamsLocked</code> を0に戻し、GenTLの受け取りを止める。</p>
+  <div class="fact"><p><b>まとめ:</b> 名前 → XML → アドレス → レジスタへの書き込みで命令が届き、バッファに入って画像が返る。</p></div>
+</section>
+
+<div class="nav needs-js">
+  <button id="prev" type="button">前へ</button>
+  <span id="position" aria-live="polite"></span>
+  <button id="next" type="button" class="main">次へ</button>
+</div>
+<p class="needs-js" style="margin-top:12px"><button id="all" type="button" aria-pressed="false">すべての段を表示</button></p>
+</div>
+</div>
+
+<script>
+"use strict";
+document.documentElement.classList.add("js");
+const HEIGHT = 400;
+const BYTES_PER_PIXEL = 4;
+const steps = [...document.querySelectorAll(".step")];
+const layers = [...document.querySelectorAll(".layers li")];
+const byId = (id) => document.getElementById(id);
+const fill = (name, text) =>
+  document.querySelectorAll(`[data-out="${name}"]`).forEach((node) => { node.textContent = text; });
+let current = Math.min(Math.max(parseInt(location.hash.slice(1), 10) || 1, 1), steps.length) - 1;
+let showAll = false;
+
+function showWidth() {
+  const width = Number(byId("width").value);
+  const bytes = [0, 8, 16, 24].map((shift) => (width >> shift) & 0xff);
+  document.querySelectorAll("[data-byte]").forEach((node, i) => {
+    node.textContent = bytes[i].toString(16).padStart(2, "0");
+  });
+  byId("width-out").textContent = width;
+  fill("width", width);
+  fill("sum", `${bytes[0]} + ${bytes[1]} × 256 = ${width}`);
+  fill("size", (width * HEIGHT * BYTES_PER_PIXEL).toLocaleString("ja-JP"));
+}
+
+function showStep() {
+  steps.forEach((step, i) => {
+    step.hidden = !showAll && i !== current;
+    step.style.marginBottom = showAll ? "16px" : "0";
+  });
+  const active = steps[current].dataset.layers.split(" ");
+  layers.forEach((layer) => layer.classList.toggle("on", !showAll && active.includes(layer.dataset.layer)));
+  byId("position").textContent = showAll ? "" : `${current + 1} / ${steps.length}`;
+  byId("prev").disabled = showAll || current === 0;
+  byId("next").disabled = showAll || current === steps.length - 1;
+  byId("all").textContent = showAll ? "1段ずつ表示" : "すべての段を表示";
+  byId("all").setAttribute("aria-pressed", String(showAll));
+}
+
+function move(by) {
+  if (showAll) return;
+  current = Math.min(Math.max(current + by, 0), steps.length - 1);
+  history.replaceState(null, "", `#${current + 1}`);
+  showStep();
+}
+
+byId("width").addEventListener("input", showWidth);
+byId("prev").addEventListener("click", () => move(-1));
+byId("next").addEventListener("click", () => move(1));
+byId("all").addEventListener("click", () => { showAll = !showAll; showStep(); });
+document.addEventListener("keydown", (event) => {
+  if (event.target === byId("width")) return;
+  if (event.key === "ArrowRight") move(1);
+  if (event.key === "ArrowLeft") move(-1);
+});
+showWidth();
+showStep();
+</script>
+</body>
+</html>
