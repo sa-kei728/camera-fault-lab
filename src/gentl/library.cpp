@@ -7,6 +7,7 @@
 
 #include "gentl/call.h"
 #include "gentl/producer.h"
+#include "gentl/stay_loaded.h"
 
 using namespace fault_lab;
 using namespace GenTL;
@@ -104,6 +105,7 @@ GC_ERROR GC_CALLTYPE GenTL::GCInitLib() {
     if (producer.initialized) {
       throw Failure(GC_ERR_RESOURCE_IN_USE, "GCInitLib was called before");
     }
+    stay_loaded();
     begin(producer);
     producer.initialized = true;
   });

@@ -68,7 +68,7 @@ These are the items of `camera`. The application can change them later through [
 | `ms` | Only for `stall`, and needed there: how long no image comes, from 1 to 600000 milliseconds |
 | `start` | The acquisition that fails, from 1. Without it, each one does |
 
-The acquisitions are counted from when the application loads the producer. Closing the camera or `GCCloseLib` does not set the count back.
+The acquisitions are counted from when the application first loads the producer. Closing the camera, `GCCloseLib`, or unloading the file does not set the count back: the producer stays in memory until the process ends. So the count also goes on after `update` of the `Harvester`, which unloads the file and loads it again.
 
 - `drop`: the image never arrives. There is no error, and only the numbers show the gap.
 - `incomplete`: the image arrives with only its first bytes. `BUFFER_INFO_IS_INCOMPLETE` is true, `BUFFER_INFO_SIZE_FILLED` is the size of what arrived, and `BUFFER_INFO_DATA_SIZE` is the full size.
@@ -76,6 +76,13 @@ The acquisitions are counted from when the application loads the producer. Closi
 - `disconnect`: neither this image nor a later one arrives. Waiting for an image, and reading or writing a feature, return `GC_ERR_IO` until the application opens the camera again.
 
 With `wait`, a stall or a disconnect begins when the application has all images before it and asks for the next one.
+
+### Failures with Harvester
+
+Harvester 1.4.3 shows some failures in its own way:
+
+- `incomplete`: `fetch` skips the image and returns the next one. `try_fetch` returns `None`, like at a timeout. Only a callback for `Events.INCOMPLETE_BUFFER`, and a warning in the log of Harvester, tell of the image.
+- `disconnect`: `fetch` raises `IoException`. So does the first `destroy` of the `ImageAcquirer`, because the camera does not take the command to stop, and the camera stays open. Call `destroy` again, then `update` of the `Harvester`, and create a new `ImageAcquirer`. A `with` block calls `destroy` only once.
 
 ## Mistakes
 
@@ -108,4 +115,4 @@ The log has one line of JSON for each failure that happened, with the names of t
 - There is no time in it. With `wait`, the same settings give the same file.
 - A failure that did not happen is not there. So `incomplete` is missing when its image was lost for want of a buffer.
 - Each line is written at once. It stays when the application crashes.
-- The file begins empty each time an application loads the producer. When the application calls `GCInitLib` again without loading it again, the lines go on in the same file. The folder has to exist.
+- The file begins empty when a process first loads the producer. When the same process calls `GCInitLib` again, also after it unloaded the producer, the lines go on in the same file. The folder has to exist.
