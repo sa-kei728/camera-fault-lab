@@ -9,8 +9,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+from settings_file import use_settings
+
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
-DROPPED = 10
+SETTINGS = SAMPLES / "drop.yaml"
+DROPPED = 10  # in this file
 PIXELS = 640 * 480
 FRAME_MARK = b"FRAME\n"
 FRAME_BYTES = len(FRAME_MARK) + PIXELS * 3 // 2
@@ -19,7 +22,7 @@ TIMEOUT_SECONDS = 60
 
 def record(app: str, producer: str, count: int) -> tuple[int, str, list[int]]:
     """Return the exit code, the output, and the numbers of the saved images."""
-    with tempfile.TemporaryDirectory() as folder:
+    with use_settings(SETTINGS), tempfile.TemporaryDirectory() as folder:
         video = Path(folder) / "video.y4m"
         result = subprocess.run(
             [

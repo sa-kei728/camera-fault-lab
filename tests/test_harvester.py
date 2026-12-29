@@ -8,11 +8,14 @@ import numpy as np
 from genicam import gentl
 from harvesters.core import Harvester
 from patterns import ramp
+from settings_file import use_settings
 
 WIDTH = 640
 HEIGHT = 480
 TIMEOUT_SECONDS = 10
-NUMBERS = [n for n in range(1, 32) if n != 10]  # the camera drops image 10
+DROPPED = 10  # in the settings file
+SETTINGS = Path(__file__).resolve().parent.parent / "samples" / "drop.yaml"
+NUMBERS = [n for n in range(1, 32) if n != DROPPED]
 
 
 def check_second_open(producer: str) -> None:
@@ -32,7 +35,7 @@ def check_second_open(producer: str) -> None:
 
 def main() -> None:
     producer = sys.argv[1]
-    with Harvester() as harvester:
+    with use_settings(SETTINGS), Harvester() as harvester:
         harvester.add_file(producer, check_existence=True)
         harvester.update()
         found = [(info.vendor, info.model) for info in harvester.device_info_list]
