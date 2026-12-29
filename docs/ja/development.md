@@ -20,6 +20,8 @@ python3 scripts/build.py
 
 最初のビルドで、EMVAのサイトにある[GenICamのパッケージ](https://www.emva.org/standards-technology/genicam/genicam-downloads/)から `GenTL.h` と、説明XMLの試験に使うスキーマを取り、ハッシュを確かめます。要求は2回、合わせて19KBだけで、次からのビルドでは送りません。サイトに断られたら、少なくとも翌日まで待つか、自分でパッケージから取り出して `build/gentl/GenTL.h` と `build/gentl/GenApiSchema_Version_1_1.xsd` に置いてください。これらのファイルは、決してコミットしません。
 
+yaml-cppのソース(1MB)も[GitHubのリリース](https://github.com/jbeder/yaml-cpp/releases/tag/yaml-cpp-0.9.0)から取り、ハッシュを確かめて、`.cti` に組み込みます。ソースは `build/yaml-cpp/` に置くだけで、インストールはしません。
+
 ## 試験
 
 Harvesterを使う試験には、パッケージが要ります。最初に1回だけ、専用の環境に入れます。

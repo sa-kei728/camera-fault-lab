@@ -24,6 +24,12 @@ std::string to_text(double value) {
 
 }  // namespace
 
+const char* name_of(FaultKind kind) {
+  return std::find_if(kFaultKinds.begin(), kFaultKinds.end(),
+                      [&](const auto& entry) { return entry.second == kind; })
+      ->first;
+}
+
 const Fault* find_fault(const std::vector<Fault>& faults, std::uint64_t start,
                         std::uint64_t image) {
   const auto found =
@@ -43,18 +49,12 @@ std::size_t filled_bytes(double filled, std::size_t image_bytes) {
 
 std::string log_line(const Fault& fault, std::uint64_t start) {
   std::string line = R"({"start": )" + std::to_string(start) +
-                     R"(, "frame": )" + std::to_string(fault.image);
-  switch (fault.kind) {
-    case FaultKind::kDrop:
-      return line + R"(, "kind": "drop"})";
-    case FaultKind::kIncomplete:
-      return line + R"(, "kind": "incomplete", "filled": )" +
-             to_text(fault.filled) + "}";
-    case FaultKind::kStall:
-      return line + R"(, "kind": "stall", "ms": )" +
-             std::to_string(fault.stall_ms) + "}";
-    case FaultKind::kDisconnect:
-      return line + R"(, "kind": "disconnect"})";
+                     R"(, "frame": )" + std::to_string(fault.image) +
+                     R"(, "kind": ")" + name_of(fault.kind) + '"';
+  if (fault.kind == FaultKind::kIncomplete) {
+    line += R"(, "filled": )" + to_text(fault.filled);
+  } else if (fault.kind == FaultKind::kStall) {
+    line += R"(, "ms": )" + std::to_string(fault.stall_ms);
   }
   return line + "}";
 }

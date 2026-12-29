@@ -1,4 +1,4 @@
-# scripts/build.py calls this. It also gets GenTL.h first.
+# scripts/build.py calls this. It also gets GenTL.h and yaml-cpp first.
 cmake_minimum_required(VERSION 3.25)
 
 # No DLL of Visual C++ is needed next to the .cti file.
@@ -23,6 +23,17 @@ set(GENTL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/build/gentl"
 
 find_package(Threads REQUIRED)
 
+# scripts/get_yaml_cpp.py gets it. Before the options below, which are not for
+# the code of others, and with SYSTEM, so that its headers give no warnings.
+set(YAML_CPP_BUILD_CONTRIB OFF)
+set(YAML_CPP_BUILD_TOOLS OFF)
+set(BUILD_TESTING OFF)
+add_subdirectory("${CMAKE_SOURCE_DIR}/build/yaml-cpp/source" yaml-cpp
+  EXCLUDE_FROM_ALL SYSTEM)
+if(MSVC)
+  target_compile_options(yaml-cpp PRIVATE /w)  # nor its own code
+endif()
+
 if(MSVC)
   add_compile_options(/W4 /WX /utf-8)
 else()
@@ -35,8 +46,10 @@ add_library(camera STATIC
   src/camera/description.cpp
   src/camera/fault_log.cpp
   src/camera/faults.cpp
-  src/camera/pattern.cpp)
+  src/camera/pattern.cpp
+  src/camera/settings.cpp)
 target_include_directories(camera PUBLIC src)
+target_link_libraries(camera PRIVATE yaml-cpp::yaml-cpp)
 
 add_library(gentl OBJECT
   src/gentl/call.cpp
@@ -65,6 +78,10 @@ add_test(NAME camera COMMAND camera_test)
 add_executable(faults_test tests/faults_test.cpp)
 target_link_libraries(faults_test PRIVATE camera)
 add_test(NAME faults COMMAND faults_test)
+
+add_executable(settings_test tests/settings_test.cpp)
+target_link_libraries(settings_test PRIVATE camera)
+add_test(NAME settings COMMAND settings_test)
 
 add_executable(gentl_test tests/gentl_test.cpp)
 target_link_libraries(gentl_test PRIVATE gentl)

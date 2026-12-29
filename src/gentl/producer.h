@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -17,6 +18,7 @@
 #include "camera/camera.h"
 #include "camera/fault_log.h"
 #include "camera/faults.h"
+#include "camera/settings.h"
 
 namespace fault_lab {
 
@@ -51,19 +53,6 @@ enum class Module : std::uint8_t {
   kDevice,
   kRemoteDevice,
   kStream,
-};
-
-// What decides when the camera makes an image.
-enum class Pace : std::uint8_t {
-  kRealtime,  // the frame rate, also when no buffer is free
-  kWait,      // the application: an image is made when it asks for one
-};
-
-// These are fixed here until there is a settings file. Only the tests change
-// them, while no stream is open.
-struct Settings {
-  Pace pace = Pace::kWait;
-  std::vector<Fault> faults = {{10, FaultKind::kDrop}};
 };
 
 struct Stream {
@@ -111,13 +100,15 @@ class Producer {
   Stream stream;
   std::unique_ptr<Camera> camera;  // from opening the device to closing it
   bool disconnected = false;       // only opening the device again helps
-  Settings settings;
+  Settings settings;               // from GCInitLib on
   FaultLog log;
   // The acquisitions since the library was loaded. Closing it keeps the count.
   std::uint64_t starts = 0;
   // Tests put another clock here, so that they do not depend on the speed of
   // the computer.
   std::uint64_t (*clock)() = steady_ns;
+  // And other settings here, for GCInitLib.
+  std::function<Settings()> load_settings = settings_from_environment;
 
   static void* handle(Module module);
   static void* event_handle();

@@ -1,13 +1,23 @@
 #include "camera/fault_log.h"
 
 #include <iostream>
+#include <system_error>
 
 namespace fault_lab {
 
 bool FaultLog::open(const std::filesystem::path& path) {
   close();
   // In binary, so that the lines end in the same way on every system.
-  file_.open(path, std::ios::binary | std::ios::trunc);
+  file_.open(path, std::ios::binary | std::ios::app);
+  if (!file_.is_open()) {
+    return false;
+  }
+  // The file exists now, so each way to write its path leads to the same one.
+  std::error_code ignored;
+  if (begun_.insert(std::filesystem::canonical(path, ignored)).second) {
+    file_.close();
+    file_.open(path, std::ios::binary | std::ios::trunc);
+  }
   return file_.is_open();
 }
 

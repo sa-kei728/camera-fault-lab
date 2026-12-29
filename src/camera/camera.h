@@ -31,9 +31,17 @@ enum class Access : std::uint8_t {
   kLocked,  // the feature cannot change during an acquisition
 };
 
+// The values of the features when the camera is opened.
+struct CameraSettings {
+  std::uint32_t width = 640;
+  std::uint32_t height = 480;
+  double frame_rate = 30;
+  std::uint32_t test_pattern = kTestPatternHorizontalRampMoving;
+};
+
 class Camera {
  public:
-  Camera();
+  explicit Camera(const CameraSettings& settings = {});
 
   // Both need the whole range to be inside of the registers or, for reading,
   // of the description. A write covers exactly one register.
@@ -68,10 +76,10 @@ class Camera {
 
   std::string description_;
   double exposure_time_ = 10'000;
-  double frame_rate_ = 30;
-  std::uint32_t width_ = 640;
-  std::uint32_t height_ = 480;
-  std::uint32_t test_pattern_ = kTestPatternHorizontalRampMoving;
+  double frame_rate_;
+  std::uint32_t width_;
+  std::uint32_t height_;
+  std::uint32_t test_pattern_;
   std::uint32_t params_locked_ = 0;
   bool acquiring_ = false;
   bool streaming_ = false;

@@ -3,13 +3,15 @@
 
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
 
 namespace fault_lab {
 
 class FaultLog {
  public:
-  // Begins an empty file. False when that is not possible.
+  // Begins an empty file, or goes on with one that this log began before. False
+  // when that is not possible.
   bool open(const std::filesystem::path& path);
   void close();
 
@@ -18,6 +20,7 @@ class FaultLog {
   void add(const std::string& line);
 
  private:
+  std::set<std::filesystem::path> begun_;
   std::ofstream file_;
 };
 

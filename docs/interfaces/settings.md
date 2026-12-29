@@ -1,0 +1,111 @@
+# The settings file and the log
+
+[日本語](../ja/interfaces/settings.md)
+
+Which images fail, and how, is in a YAML file. [docs/requirements.md](../requirements.md) (Japanese only) says why. [The camera and its GenTL functions](camera.md) says what an application sees.
+
+## Name the file
+
+Write the path of the file into the environment variable `CAMERA_FAULT_CONFIG` before the application starts. The path may have spaces and characters of any language.
+
+```sh
+CAMERA_FAULT_CONFIG=samples/drop.yaml python3 my_application.py
+```
+
+In PowerShell:
+
+```powershell
+$env:CAMERA_FAULT_CONFIG = "samples\drop.yaml"
+```
+
+The camera reads the file at each `GCInitLib`, so a change counts from the next call. Without the variable, or when it is empty, the camera has the values "at first" below and no failures.
+
+## Example
+
+```yaml
+camera: {width: 640, height: 480, fps: 30, pattern: ramp}
+pace: wait
+log: faults.jsonl
+faults:
+  - {frame: 120, kind: drop}
+  - {frame: 200, kind: incomplete, filled: 0.5}
+  - {frame: 300, kind: stall, ms: 1500}
+  - {frame: 500, kind: disconnect, start: 1}
+```
+
+## Items
+
+The file is in UTF-8. Every item can be left out.
+
+| Name | Value | At first |
+| --- | --- | --- |
+| `camera` | The features of the camera when it is opened: see below | |
+| `pace` | `realtime` or `wait`: [when an image is made](#pace) | `realtime` |
+| `log` | The path of [the log](#the-log). A relative path begins at the folder of the settings file | no log |
+| `faults` | The list of [failures](#failures) | none |
+
+These are the items of `camera`. The application can change them later through [the features](camera.md#features), which have the same limits.
+
+| Name | Value | At first |
+| --- | --- | --- |
+| `width` | 64 to 4096 in steps of 8 | 640 |
+| `height` | 64 to 4096 in steps of 2 | 480 |
+| `fps` | 1 to 1000 images per second | 30 |
+| `pattern` | `ramp` (`GreyHorizontalRampMoving`), `line` (`VerticalLineMoving`), or `counter` (`FrameCounter`) | `ramp` |
+
+### Pace
+
+- `realtime`: images come at the frame rate, like those of a real camera. An image is lost when no buffer is free, so the result depends on the speed of the application.
+- `wait`: an image is made when the application asks for one. No image is lost because the application is slow, so each run gives the same result. Use this for tests.
+
+### Failures
+
+| Name | Value |
+| --- | --- |
+| `frame` | The number of the image, from 1. Needed |
+| `kind` | `drop`, `incomplete`, `stall`, or `disconnect`. Needed |
+| `filled` | Only for `incomplete`, and needed there: how much of the image arrives, from 0 to less than 1. A part of a byte is cut off |
+| `ms` | Only for `stall`, and needed there: how long no image comes, from 1 to 600000 milliseconds |
+| `start` | The acquisition that fails, from 1. Without it, each one does |
+
+The acquisitions are counted from when the application loads the producer. Closing the camera or `GCCloseLib` does not set the count back.
+
+- `drop`: the image never arrives. There is no error, and only the numbers show the gap.
+- `incomplete`: the image arrives with only its first bytes. `BUFFER_INFO_IS_INCOMPLETE` is true, `BUFFER_INFO_SIZE_FILLED` is the size of what arrived, and `BUFFER_INFO_DATA_SIZE` is the full size.
+- `stall`: the image arrives later by this time, and so do all images after it. Their timestamps are later, too.
+- `disconnect`: neither this image nor a later one arrives. Waiting for an image, and reading or writing a feature, return `GC_ERR_IO` until the application opens the camera again.
+
+With `wait`, a stall or a disconnect begins when the application has all images before it and asks for the next one.
+
+## Mistakes
+
+The camera does not start when the file has a mistake: `GCInitLib` returns `GC_ERR_ERROR`. With Harvester there is no exception, only a list without cameras. So the reason is on the standard error output, too, with the file and the line. Only a file that cannot be read has no line:
+
+```text
+camera-fault-lab: /home/me/settings.yaml:7: unknown name "frames" in a failure
+```
+
+These are mistakes:
+
+- The file cannot be read, it is not YAML, or it has a second YAML document.
+- A name is unknown, or it is there twice.
+- A value is missing, has the wrong form, or is outside of its limits.
+- Two failures have the same image number at the same start.
+- The log cannot be written, or it is the settings file itself.
+
+## The log
+
+The log has one line of JSON for each failure that happened, with the names of the settings file:
+
+```json
+{"start": 1, "frame": 120, "kind": "drop"}
+{"start": 1, "frame": 200, "kind": "incomplete", "filled": 0.5}
+{"start": 1, "frame": 300, "kind": "stall", "ms": 1500}
+{"start": 1, "frame": 500, "kind": "disconnect"}
+```
+
+- `start` is always there, and says which acquisition it was.
+- There is no time in it. With `wait`, the same settings give the same file.
+- A failure that did not happen is not there. So `incomplete` is missing when its image was lost for want of a buffer.
+- Each line is written at once. It stays when the application crashes.
+- The file begins empty each time an application loads the producer. When the application calls `GCInitLib` again without loading it again, the lines go on in the same file. The folder has to exist.

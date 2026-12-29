@@ -1,6 +1,7 @@
 """Build the virtual camera and its tests. The result is in build/<system>/.
 
-The files of the GenICam package are taken first, when they are not there yet.
+The files of the GenICam package and the source of yaml-cpp are taken first, when
+they are not there yet.
 """
 
 import json
@@ -12,6 +13,7 @@ import sys
 from pathlib import Path
 
 import get_genicam_files
+import get_yaml_cpp
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIGURATION = "Release"
@@ -51,6 +53,7 @@ def find_cmake() -> str:
 
 def main() -> None:
     get_genicam_files.main()
+    get_yaml_cpp.main()
     cmake = find_cmake()
     configure = [cmake, "-S", str(ROOT), "-B", str(BUILD_DIR)]
     configure.append(f"-DCMAKE_BUILD_TYPE={CONFIGURATION}")

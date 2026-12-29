@@ -30,10 +30,11 @@ expected = buffer.frame_id + 1
 
 ## 動かし方
 
-ビルドの準備は [docs/ja/development.md](../docs/ja/development.md) にある。ビルドの後、リポジトリのフォルダーで、次を実行する。
+ビルドの準備は [docs/ja/development.md](../docs/ja/development.md) にある。ビルドの後、リポジトリのフォルダーで、次を実行する。10番を落とす指定は [samples/drop.yaml](../samples/drop.yaml) にある。
 
 ```bash
 mkdir -p tmp
+export CAMERA_FAULT_CONFIG=samples/drop.yaml
 .venv/bin/python samples/recorder_before.py build/linux/camera_fault_lab.cti tmp/before.y4m
 .venv/bin/python samples/recorder_after.py build/linux/camera_fault_lab.cti tmp/after.y4m
 ```

@@ -1,0 +1,4 @@
+# Drops the image with the number 10. See docs/interfaces/settings.md.
+pace: wait
+faults:
+  - {frame: 10, kind: drop}

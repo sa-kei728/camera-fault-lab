@@ -110,7 +110,7 @@ GC_ERROR GC_CALLTYPE GenTL::IFOpenDevice(IF_HANDLE interface_handle,
     if (producer.device_open) {
       throw Failure(GC_ERR_RESOURCE_IN_USE, "the device is open");
     }
-    producer.camera = std::make_unique<Camera>();
+    producer.camera = std::make_unique<Camera>(producer.settings.camera);
     producer.device_open = true;
     *device = Producer::handle(Module::kDevice);
   });

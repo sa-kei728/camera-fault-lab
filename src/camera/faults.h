@@ -1,9 +1,11 @@
 // The failures that the settings ask for, and what they do to an image.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fault_lab {
@@ -14,6 +16,14 @@ enum class FaultKind : std::uint8_t {
   kStall,       // for some time, the camera makes no images
   kDisconnect,  // instead of the image, the camera does not answer any more
 };
+
+// The names in the settings and in the log.
+constexpr std::array<std::pair<const char*, FaultKind>, 4> kFaultKinds = {
+    {{"drop", FaultKind::kDrop},
+     {"incomplete", FaultKind::kIncomplete},
+     {"stall", FaultKind::kStall},
+     {"disconnect", FaultKind::kDisconnect}}};
+const char* name_of(FaultKind kind);
 
 struct Fault {
   std::uint64_t image = 0;
