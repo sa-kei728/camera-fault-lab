@@ -22,8 +22,9 @@ Info stream_info(const Producer& producer, STREAM_INFO_CMD command) {
     case STREAM_INFO_ID:
       return kStreamId;
     case STREAM_INFO_NUM_DELIVERED:
-    case STREAM_INFO_NUM_STARTED:
       return stream.delivered;
+    case STREAM_INFO_NUM_STARTED:
+      return stream.last_number;
     case STREAM_INFO_NUM_UNDERRUN:
       return std::uint64_t{0};
     case STREAM_INFO_NUM_ANNOUNCED:
@@ -267,6 +268,7 @@ GC_ERROR GC_CALLTYPE GenTL::DSStartAcquisition(DS_HANDLE stream,
     }
     state.running = true;
     state.images_left = image_count;
+    state.last_number = 0;
     state.delivered = 0;
     producer.changed.notify_all();
   });

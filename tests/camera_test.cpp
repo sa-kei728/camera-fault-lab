@@ -90,11 +90,15 @@ void test_description() {
 void test_image() {
   constexpr std::uint8_t kGuard = 0xA5;
   std::vector<std::uint8_t> image(fault_lab::kPayloadSize + 1, kGuard);
-  Camera::render(image.data());
-  CHECK(image.at(0) == 0);
-  CHECK(image.at(319) == 319 - 256);
-  CHECK(image.at(320) == 1);
-  CHECK(image.at(fault_lab::kPayloadSize - 1) == (319 + 239) % 256);
+  Camera::render(1, image.data());
+  CHECK(image.at(0) == 1);
+  CHECK(image.at(319) == (319 + 1) % 256);
+  CHECK(image.at(320) == 1);  // all rows are the same
+  CHECK(image.at(fault_lab::kPayloadSize - 1) == (319 + 1) % 256);
+  Camera::render(257, image.data());  // the same image again
+  CHECK(image.at(0) == 1);
+  Camera::render(std::uint64_t{0x100000002}, image.data());
+  CHECK(image.at(0) == 2);
   CHECK(image.back() == kGuard);
 }
 

@@ -126,11 +126,17 @@ std::size_t Producer::images_ready() const {
 Buffer& Producer::deliver() {
   Buffer& next = *stream.queue.front();
   stream.queue.pop_front();
-  Camera::render(next.base);
+  ++stream.last_number;
+  if (stream.last_number == kDroppedImage) {
+    // It takes no buffer, so only its number shows that it was there.
+    ++stream.last_number;
+  }
+  Camera::render(stream.last_number, next.base);
   next.queued = false;
   next.filled = true;
-  next.frame_id = ++stream.delivered;
+  next.frame_id = stream.last_number;
   next.timestamp_ns = now_ns();
+  ++stream.delivered;
   ++stream.events_fired;
   if (stream.images_left != GENTL_INFINITE) {
     --stream.images_left;

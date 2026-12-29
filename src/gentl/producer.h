@@ -50,7 +50,9 @@ struct Stream {
   std::map<void*, std::unique_ptr<Buffer>> buffers;
   std::deque<Buffer*> queue;
   std::uint64_t images_left = 0;
-  std::uint64_t delivered = 0;  // since the start, so also the last number
+  // Both count from the start of the acquisition.
+  std::uint64_t last_number = 0;  // of the images that the camera made
+  std::uint64_t delivered = 0;
 
   bool event_registered = false;
   std::uint64_t events_fired = 0;

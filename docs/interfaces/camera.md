@@ -2,7 +2,7 @@
 
 [日本語](../ja/interfaces/camera.md)
 
-What an application sees of the virtual camera. [docs/requirements.md](../requirements.md) (Japanese only) says why, and what v0.1 will add. The settings file and the failures do not exist yet.
+What an application sees of the virtual camera. [docs/requirements.md](../requirements.md) (Japanese only) says why, and what v0.1 will add. The settings file does not exist yet, and there is one fixed failure: [the dropped image](#the-dropped-image).
 
 ## The file
 
@@ -25,9 +25,13 @@ All registers are unsigned, 4 bytes long, and little endian.
 
 ## Images
 
-- Every image is the same for now: the value of a pixel is the low byte of x + y.
-- The numbers start at 1 at each start of the acquisition.
+- The numbers start at 1 at each start of the acquisition, and go up by 1. An application reads them as the frame ID of the buffer.
+- The image is a gradient that moves by one pixel each time: the value of a pixel is the low byte of x + number.
 - An image is made when the application waits for it, the stream and the camera have both started, and a buffer is in the queue. No frame rate holds it back.
+
+### The dropped image
+
+The camera makes image 10 of each acquisition, but does not deliver it. The application gets no error: image 11 comes after image 9, and only the number shows the gap. `STREAM_INFO_NUM_STARTED` counts the dropped image, and `STREAM_INFO_NUM_DELIVERED` does not.
 
 ## Errors
 

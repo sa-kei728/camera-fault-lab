@@ -283,6 +283,33 @@ void test_images_arrive() {
         GC_ERR_SUCCESS);
 }
 
+void test_one_image_is_dropped() {
+  const Session session;
+  BUFFER_HANDLE buffer = nullptr;
+  CHECK(DSAllocAndAnnounceBuffer(session.stream, kImageBytes, nullptr,
+                                 &buffer) == GC_ERR_SUCCESS);
+  CHECK(DSStartAcquisition(session.stream, ACQ_START_FLAGS_DEFAULT,
+                           GENTL_INFINITE) == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  const auto stream_count = [&](STREAM_INFO_CMD command) {
+    return info<std::uint64_t>([&](auto... out) {
+      return DSGetInfo(session.stream, command, out...);
+    });
+  };
+  for (const std::uint64_t number : {1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12}) {
+    CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+    CHECK(session.wait(0) == GC_ERR_SUCCESS);
+    CHECK(number == info<std::uint64_t>([&](auto... out) {
+            return DSGetBufferInfo(session.stream, buffer, BUFFER_INFO_FRAMEID,
+                                   out...);
+          }));
+    CHECK(stream_count(STREAM_INFO_NUM_STARTED) == number);
+  }
+  CHECK(stream_count(STREAM_INFO_NUM_DELIVERED) == 11);
+  // The application had a buffer ready, so this is not an underrun.
+  CHECK(stream_count(STREAM_INFO_NUM_UNDERRUN) == 0);
+}
+
 void test_close_one_by_one() {
   const Session session;
   CHECK(GCUnregisterEvent(session.stream, EVENT_NEW_BUFFER) == GC_ERR_SUCCESS);
@@ -368,6 +395,7 @@ int main() {
   test_ports();
   test_life_of_a_buffer();
   test_images_arrive();
+  test_one_image_is_dropped();
   test_close_one_by_one();
   test_missing_functions();
   test_small_buffer_is_refused();

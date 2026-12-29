@@ -1,0 +1,72 @@
+"""Test the two recorders in samples/ with the image that the camera drops.
+
+The same test runs on both. It has to fail for the one that does not look at
+the numbers of the images, and to pass for the one that does.
+"""
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SAMPLES = Path(__file__).resolve().parent.parent / "samples"
+DROPPED = 10
+PIXELS = 320 * 240
+FRAME_MARK = b"FRAME\n"
+FRAME_BYTES = len(FRAME_MARK) + PIXELS * 3 // 2
+TIMEOUT_SECONDS = 60
+
+
+def record(app: str, producer: str, count: int) -> tuple[int, str, list[int]]:
+    """Return the exit code, the output, and the numbers of the saved images."""
+    with tempfile.TemporaryDirectory() as folder:
+        video = Path(folder) / "video.y4m"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-X",
+                "utf8",
+                str(SAMPLES / app),
+                producer,
+                str(video),
+                "--count",
+                str(count),
+            ],
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=TIMEOUT_SECONDS,
+        )
+        assert not result.stderr, result.stderr
+        _, frames = video.read_bytes().split(b"\n", 1)
+    assert len(frames) % FRAME_BYTES == 0, len(frames)
+    # The first pixel of the test pattern is the number of the image.
+    numbers = [
+        frames[start + len(FRAME_MARK)] for start in range(0, len(frames), FRAME_BYTES)
+    ]
+    return result.returncode, result.stdout, numbers
+
+
+def reports_the_gap(app: str, producer: str) -> bool:
+    """Return whether the application says that the dropped image is missing."""
+    code, output, _ = record(app, producer, 30)
+    return code != 0 and f"番号 {DROPPED} の" in output
+
+
+def main() -> None:
+    producer = sys.argv[1]
+    for app in ("recorder_before.py", "recorder_after.py"):
+        # Before the dropped image, both have to be right.
+        code, _, numbers = record(app, producer, DROPPED - 1)
+        assert (code, numbers) == (0, list(range(1, DROPPED))), (app, code, numbers)
+        # Both save 30 images, and one number is not there.
+        _, _, numbers = record(app, producer, 30)
+        assert numbers == [n for n in range(1, 32) if n != DROPPED], (app, numbers)
+
+    assert not reports_the_gap("recorder_before.py", producer)
+    assert reports_the_gap("recorder_after.py", producer)
+    print("The test catches the recorder that does not look at the numbers.")
+
+
+if __name__ == "__main__":
+    main()
