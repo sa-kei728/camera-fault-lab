@@ -78,7 +78,8 @@ std::string make_module_description(Module module) {
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.genicam.org/GenApi/Version_1_1 http://www.genicam.org/GenApi/GenApiSchema_Version_1_1.xsd"
     ModelName=")"
-      << own.type << R"(" VendorName="CameraFaultLab" StandardNameSpace="None"
+      << own.type << "\" VendorName=\"" << kVendor
+      << R"(" StandardNameSpace="None"
     SchemaMajorVersion="1" SchemaMinorVersion="1" SchemaSubMinorVersion="0"
     MajorVersion="0" MinorVersion="1" SubMinorVersion="0"
     ProductGuid=")"

@@ -14,7 +14,9 @@ const char* const kHead = R"(<?xml version="1.0" encoding="utf-8"?>
     xmlns="http://www.genicam.org/GenApi/Version_1_1"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.genicam.org/GenApi/Version_1_1 http://www.genicam.org/GenApi/GenApiSchema_Version_1_1.xsd"
-    ModelName="FaultLabCamera" VendorName="CameraFaultLab"
+    ModelName=")";
+
+const char* const kAfterNames = R"("
     ToolTip="A virtual camera for testing how applications handle errors"
     StandardNameSpace="None"
     SchemaMajorVersion="1" SchemaMinorVersion="1" SchemaSubMinorVersion="0"
@@ -89,7 +91,7 @@ void add_command(std::ostream& xml, const char* name, Register address) {
 
 std::string make_description() {
   std::ostringstream xml;
-  xml << kHead;
+  xml << kHead << kModel << "\" VendorName=\"" << kVendor << kAfterNames;
   add_integer(xml, "Width", Register::kWidth, "RO");
   add_integer(xml, "Height", Register::kHeight, "RO");
   add_enumeration(xml, "PixelFormat", Register::kPixelFormat, "Mono8",

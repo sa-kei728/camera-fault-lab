@@ -13,7 +13,8 @@ constexpr std::uint32_t kHeight = 240;
 constexpr std::uint32_t kPayloadSize = kWidth * kHeight;  // Mono8: a byte each
 constexpr std::uint32_t kPixelFormatMono8 = 0x01080001;
 
-constexpr const char* kVendor = "camera-fault-lab";
+// The description allows only letters, digits, and _ in these two names.
+constexpr const char* kVendor = "CameraFaultLab";
 constexpr const char* kModel = "FaultLabCamera";
 constexpr const char* kSerialNumber = "0";
 constexpr const char* kCameraVersion = "0.1.0";

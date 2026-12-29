@@ -21,8 +21,8 @@ def main() -> None:
     with Harvester() as harvester:
         harvester.add_file(producer, check_existence=True)
         harvester.update()
-        found = [device.model for device in harvester.device_info_list]
-        assert found == ["FaultLabCamera"], found
+        found = [(info.vendor, info.model) for info in harvester.device_info_list]
+        assert found == [("CameraFaultLab", "FaultLabCamera")], found
 
         with harvester.create() as acquirer:
             nodes = acquirer.remote_device.node_map

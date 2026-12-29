@@ -71,7 +71,7 @@ void test_addresses_outside() {
   CHECK(write(camera, Register::kEnd, 1) == Access::kInvalidAddress);
   CHECK(camera.write(last, bytes, 1) == Access::kInvalidAddress);
   // The low bits are those of a register, so a cut address would reach it.
-  const std::uint64_t far = (std::uint64_t{1} << 16) + last;
+  const std::uint64_t far = std::uint64_t{0x10000} + last;
   CHECK(camera.write(far, bytes, kRegisterBytes) == Access::kInvalidAddress);
 }
 

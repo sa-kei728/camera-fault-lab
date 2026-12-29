@@ -24,8 +24,10 @@ def main() -> None:
     missing_functions = names_in_code(
         "src/gentl/not_implemented.cpp", r"GenTL::(\w+)\("
     )
+    names = names_in_code("src/camera/camera.h", r'k(?:Vendor|Model) = "([^"]+)"')
     for document in DOCUMENTS:
         text = document.read_text(encoding="utf-8")
+        assert all(f"`{name}`" in text for name in names), names
         assert set(re.findall(r"^\| `(\w+)`", text, re.MULTILINE)) == features
         assert set(re.findall(r"^- `(\w+)`$", text, re.MULTILINE)) == missing_functions
     print("The documents name the same features and functions as the code.")
