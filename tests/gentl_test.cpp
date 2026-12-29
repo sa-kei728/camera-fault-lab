@@ -483,9 +483,9 @@ void check_image(const Session& session, BUFFER_HANDLE buffer,
 
 // Receives this many images with one buffer, and returns their numbers.
 std::vector<std::uint64_t> receive_numbers(const Session& session, int count) {
-  std::vector<std::uint64_t> numbers;
-  for (int i = 0; i < count; ++i) {
-    numbers.push_back(session.receive_number());
+  std::vector<std::uint64_t> numbers(static_cast<std::size_t>(count));
+  for (std::uint64_t& number : numbers) {
+    number = session.receive_number();
   }
   return numbers;
 }
