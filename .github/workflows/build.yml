@@ -18,9 +18,9 @@ env:
   PYTHON_VERSION: "3.12"
 
 jobs:
-  # Only this job asks the site of the GenICam package, and only when the cache has no GenTL.h.
-  header:
-    name: GenTL.h
+  # Only this job asks the site of the GenICam package, and only when the cache has not got its files.
+  genicam:
+    name: Files of GenICam
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -30,13 +30,13 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/gentl
-          key: gentl-${{ hashFiles('scripts/get_gentl_header.py') }}
+          key: gentl-${{ hashFiles('scripts/get_genicam_files.py') }}
           enableCrossOsArchive: true
-      - run: python3 scripts/get_gentl_header.py
+      - run: python3 scripts/get_genicam_files.py
 
   test:
     name: Test (${{ matrix.os }})
-    needs: header
+    needs: genicam
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/gentl
-          key: gentl-${{ hashFiles('scripts/get_gentl_header.py') }}
+          key: gentl-${{ hashFiles('scripts/get_genicam_files.py') }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
       - run: python -m pip install -r requirements-test.txt
@@ -64,7 +64,7 @@ jobs:
 
   lint:
     name: Lint
-    needs: header
+    needs: genicam
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/gentl
-          key: gentl-${{ hashFiles('scripts/get_gentl_header.py') }}
+          key: gentl-${{ hashFiles('scripts/get_genicam_files.py') }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
       - run: python -m pip install -r requirements-lint.txt

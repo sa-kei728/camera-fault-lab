@@ -19,7 +19,7 @@ def names_in_code(path: str, pattern: str) -> set[str]:
 def main() -> None:
     features = names_in_code(
         "src/camera/description.cpp",
-        r'add_(?:integer|enumeration|command)\(xml, "(\w+)"',
+        r'add_(?:integer|float|enumeration|command|string|size)\(xml,\s*\{?"(\w+)"',
     )
     missing_functions = names_in_code(
         "src/gentl/not_implemented.cpp", r"GenTL::(\w+)\("

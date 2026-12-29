@@ -30,6 +30,10 @@ struct Buffer {
   std::vector<std::uint8_t> own_memory;  // empty when the application has it
   bool queued = false;
   bool filled = false;
+  // About the image in it. The camera may have changed its size since then.
+  std::uint32_t width = 0;
+  std::uint32_t height = 0;
+  std::size_t image_bytes = 0;
   std::uint64_t frame_id = 0;
   std::uint64_t timestamp_ns = 0;
 };

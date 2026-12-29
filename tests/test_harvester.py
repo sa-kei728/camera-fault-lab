@@ -5,8 +5,8 @@ import sys
 import numpy as np
 from harvesters.core import Harvester
 
-WIDTH = 320
-HEIGHT = 240
+WIDTH = 640
+HEIGHT = 480
 TIMEOUT_SECONDS = 10
 NUMBERS = [n for n in range(1, 32) if n != 10]  # the camera drops image 10
 

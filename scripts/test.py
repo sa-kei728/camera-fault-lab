@@ -36,6 +36,8 @@ def main() -> None:
             "--no-tests=error",
         ],
         [sys.executable, str(TEST_DIR / "test_harvester.py"), str(producer)],
+        [sys.executable, str(TEST_DIR / "test_features.py"), str(producer)],
+        [sys.executable, str(TEST_DIR / "test_schema.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_recorders.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_interfaces.py")],
         [sys.executable, str(TEST_DIR / "test_check_files.py")],

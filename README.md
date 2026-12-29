@@ -13,7 +13,7 @@ A real camera rarely fails at the moment you want, so the error handling of a ca
 - **stall:** no image arrives for a set time.
 - **disconnect:** the camera stops answering.
 
-**Status:** the requirements of the first version (v0.1) are settled, and the first step works: one virtual camera that always drops image 10, and [two recorders](samples/) that show why this matters. There is no settings file yet. The work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues). After issues #1 to #3, we decide whether to go on.
+**Status:** the requirements of the first version (v0.1) are settled, and the camera can be used from an application: its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set. The only failure so far is that image 10 is always dropped, and [two recorders](samples/) show why this matters. There is no settings file yet. The work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
 
 This project does not claim to conform to GenICam, and has no connection with the EMVA. The standards and `GenTL.h` are not in this repository, and must not be added to it.
 
@@ -29,7 +29,7 @@ This project does not claim to conform to GenICam, and has no connection with th
 python3 scripts/build.py
 ```
 
-This makes `camera_fault_lab.cti`, which an application loads as a GenTL producer. The first build gets `GenTL.h` from the official GenICam package.
+This makes `camera_fault_lab.cti`, which an application loads as a GenTL producer. The first build gets `GenTL.h`, and a schema for the tests, from the official GenICam package.
 
 ## Development
 

@@ -5,29 +5,46 @@
 
 #include "camera/description.h"
 #include "camera/range.h"
-#include "camera/registers.h"
 
 namespace fault_lab {
 namespace {
 
-using RegisterBytes = std::array<std::uint8_t, kRegisterBytes>;
+static_assert(sizeof(double) == kFloatBytes);
 
-RegisterBytes to_little_endian(std::uint32_t value) {
-  RegisterBytes bytes{};
-  for (std::size_t i = 0; i < bytes.size(); ++i) {
-    bytes.at(i) = static_cast<std::uint8_t>(value >> (8 * i));
-  }
-  return bytes;
+std::uint64_t to_bits(double value) {
+  std::uint64_t bits = 0;
+  std::memcpy(&bits, &value, sizeof(bits));
+  return bits;
 }
 
-std::uint32_t from_little_endian(const void* data) {
-  RegisterBytes bytes{};
-  std::memcpy(bytes.data(), data, bytes.size());
-  std::uint32_t value = 0;
+double from_bits(std::uint64_t bits) {
+  double value = 0;
+  std::memcpy(&value, &bits, sizeof(value));
+  return value;
+}
+
+std::uint64_t from_little_endian(const void* data, std::size_t size) {
+  std::array<std::uint8_t, kFloatBytes> bytes{};
+  std::memcpy(bytes.data(), data, size);
+  std::uint64_t value = 0;
   for (std::size_t i = 0; i < bytes.size(); ++i) {
-    value |= static_cast<std::uint32_t>(bytes.at(i)) << (8 * i);
+    value |= static_cast<std::uint64_t>(bytes.at(i)) << (8 * i);
   }
   return value;
+}
+
+template <typename Range, typename Value>
+Access store(const Range& range, Value value, Value& target) {
+  if (!range.contains(value)) {
+    return Access::kInvalidValue;
+  }
+  target = value;
+  return Access::kOk;
+}
+
+// For a feature with one choice: applications often write what is there.
+Access accept_only(std::uint32_t choice, std::uint32_t value) {
+  return value == choice ? Access::kOk : Access::kInvalidValue;
 }
 
 }  // namespace
@@ -40,25 +57,27 @@ Access Camera::read(std::uint64_t address, void* out, std::size_t size) const {
                 size);
     return Access::kOk;
   }
-  // In the order of the addresses. The two commands always read as 0.
-  const std::array<std::uint32_t, kRegisterCount> values = {
-      kWidth,
-      kHeight,
-      kPixelFormatMono8,
-      kPayloadSize,
-      kAcquisitionModeContinuous,
-      0,
-      0,
-      params_locked_,
-  };
-  std::array<std::uint8_t, kRegisterCount * kRegisterBytes> bytes{};
+  std::array<std::uint8_t, kAllRegisterBytes> bytes{};
   if (!is_inside(address, size, kFirstRegister, bytes.size())) {
     return Access::kInvalidAddress;
   }
-  for (std::size_t i = 0; i < values.size(); ++i) {
-    const RegisterBytes value = to_little_endian(values.at(i));
-    std::memcpy(&bytes.at(i * kRegisterBytes), value.data(), value.size());
-  }
+  const auto put = [&bytes](Register target, std::uint64_t value) {
+    const std::size_t start =
+        static_cast<std::uint64_t>(target) - kFirstRegister;
+    for (std::size_t i = 0; i < register_bytes(target); ++i) {
+      bytes.at(start + i) = static_cast<std::uint8_t>(value >> (8 * i));
+    }
+  };
+  // The two commands are not here, so they always read as 0.
+  put(Register::kExposureTime, to_bits(exposure_time_));
+  put(Register::kAcquisitionFrameRate, to_bits(frame_rate_));
+  put(Register::kWidth, width_);
+  put(Register::kHeight, height_);
+  put(Register::kPixelFormat, kPixelFormatMono8);
+  put(Register::kPayloadSize, payload_size());
+  put(Register::kTestPattern, kTestPatternHorizontalRampMoving);
+  put(Register::kAcquisitionMode, kAcquisitionModeContinuous);
+  put(Register::kParamsLocked, params_locked_);
   std::memcpy(out, bytes.data() + (address - kFirstRegister), size);
   return Access::kOk;
 }
@@ -66,11 +85,48 @@ Access Camera::read(std::uint64_t address, void* out, std::size_t size) const {
 Access Camera::write(std::uint64_t address, const void* data,
                      std::size_t size) {
   // The range comes first: Register is too small for every address.
-  if (size != kRegisterBytes || !is_inside(address, size, kFirstRegister,
-                                           kRegisterCount * kRegisterBytes)) {
+  if (!is_inside(address, size, kFirstRegister, kAllRegisterBytes)) {
     return Access::kInvalidAddress;
   }
-  switch (static_cast<Register>(address)) {
+  const auto target = static_cast<Register>(address);
+  if (size != register_bytes(target)) {
+    return Access::kInvalidAddress;
+  }
+  if (is_locked(target)) {
+    return Access::kLocked;
+  }
+  const std::uint64_t bits = from_little_endian(data, size);
+  if (size == kFloatBytes) {
+    return write_float(target, from_bits(bits));
+  }
+  return write_integer(target, static_cast<std::uint32_t>(bits));
+}
+
+Access Camera::write_float(Register target, double value) {
+  switch (target) {
+    case Register::kExposureTime:
+      return store(kExposureTimeRange, value, exposure_time_);
+    case Register::kAcquisitionFrameRate:
+      return store(kFrameRateRange, value, frame_rate_);
+    default:
+      return Access::kInvalidAddress;
+  }
+}
+
+Access Camera::write_integer(Register target, std::uint32_t value) {
+  switch (target) {
+    case Register::kWidth:
+      return store(kWidthRange, value, width_);
+    case Register::kHeight:
+      return store(kHeightRange, value, height_);
+    case Register::kPixelFormat:
+      return accept_only(kPixelFormatMono8, value);
+    case Register::kPayloadSize:
+      return Access::kNotWritable;
+    case Register::kTestPattern:
+      return accept_only(kTestPatternHorizontalRampMoving, value);
+    case Register::kAcquisitionMode:
+      return accept_only(kAcquisitionModeContinuous, value);
     case Register::kAcquisitionStart:
       acquiring_ = true;
       return Access::kOk;
@@ -78,22 +134,20 @@ Access Camera::write(std::uint64_t address, const void* data,
       acquiring_ = false;
       return Access::kOk;
     case Register::kParamsLocked:
-      params_locked_ = from_little_endian(data);
-      return Access::kOk;
-    case Register::kWidth:
-    case Register::kHeight:
-    case Register::kPixelFormat:
-    case Register::kPayloadSize:
-    case Register::kAcquisitionMode:
-      return Access::kNotWritable;
+      return store(kParamsLockedRange, value, params_locked_);
     default:
       return Access::kInvalidAddress;
   }
 }
 
-void Camera::render(std::uint64_t number, std::uint8_t* out) {
-  for (std::uint32_t y = 0; y < kHeight; ++y) {
-    for (std::uint32_t x = 0; x < kWidth; ++x) {
+bool Camera::is_locked(Register target) const {
+  return is_fixed_while_acquiring(target) &&
+         (params_locked_ != 0 || acquiring_ || streaming_);
+}
+
+void Camera::render(std::uint64_t number, std::uint8_t* out) const {
+  for (std::uint32_t y = 0; y < height_; ++y) {
+    for (std::uint32_t x = 0; x < width_; ++x) {
       *out++ = static_cast<std::uint8_t>(x + number);
     }
   }

@@ -91,11 +91,17 @@ Access read_module(Module module, std::uint64_t address, void* out,
 }
 
 void require_done(Access access) {
-  if (access == Access::kInvalidAddress) {
-    throw Failure(GC_ERR_INVALID_ADDRESS, "there is no register here");
-  }
-  if (access == Access::kNotWritable) {
-    throw Failure(GC_ERR_ACCESS_DENIED, "the register is read-only");
+  switch (access) {
+    case Access::kOk:
+      return;
+    case Access::kInvalidAddress:
+      throw Failure(GC_ERR_INVALID_ADDRESS, "there is no register here");
+    case Access::kNotWritable:
+      throw Failure(GC_ERR_ACCESS_DENIED, "the register is read-only");
+    case Access::kInvalidValue:
+      throw Failure(GC_ERR_INVALID_VALUE, "the feature has no such value");
+    case Access::kLocked:
+      throw Failure(GC_ERR_ACCESS_DENIED, "not during an acquisition");
   }
 }
 

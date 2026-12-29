@@ -1,6 +1,6 @@
 """Build the virtual camera and its tests. The result is in build/<system>/.
 
-GenTL.h is taken from the GenICam package first, when it is not there yet.
+The files of the GenICam package are taken first, when they are not there yet.
 """
 
 import json
@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import get_gentl_header
+import get_genicam_files
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIGURATION = "Release"
@@ -50,7 +50,7 @@ def find_cmake() -> str:
 
 
 def main() -> None:
-    get_gentl_header.main()
+    get_genicam_files.main()
     cmake = find_cmake()
     configure = [cmake, "-S", str(ROOT), "-B", str(BUILD_DIR)]
     configure.append(f"-DCMAKE_BUILD_TYPE={CONFIGURATION}")
