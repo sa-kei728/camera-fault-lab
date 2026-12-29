@@ -1,0 +1,35 @@
+// The failures that the settings ask for, and what they do to an image.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace fault_lab {
+
+enum class FaultKind : std::uint8_t {
+  kDrop,        // the image is made, but never arrives
+  kIncomplete,  // only the first part of the image arrives
+};
+
+struct Fault {
+  std::uint64_t image = 0;
+  FaultKind kind = FaultKind::kDrop;
+  double filled = 0;             // only for kIncomplete: 0 or more, less than 1
+  std::uint64_t only_start = 0;  // 0: at each start of the acquisition
+};
+
+// The failure of this image after this start of the acquisition, or nullptr.
+// Both count from 1.
+const Fault* find_fault(const std::vector<Fault>& faults, std::uint64_t start,
+                        std::uint64_t image);
+
+// The bytes that arrive, without the part of a byte. Always less than the
+// whole image.
+std::size_t filled_bytes(double filled, std::size_t image_bytes);
+
+// The line of the log for a failure that happened, as JSON.
+std::string log_line(const Fault& fault, std::uint64_t start);
+
+}  // namespace fault_lab

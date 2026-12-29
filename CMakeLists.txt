@@ -33,6 +33,8 @@ endif()
 add_library(camera STATIC
   src/camera/camera.cpp
   src/camera/description.cpp
+  src/camera/fault_log.cpp
+  src/camera/faults.cpp
   src/camera/pattern.cpp)
 target_include_directories(camera PUBLIC src)
 
@@ -59,6 +61,10 @@ enable_testing()
 add_executable(camera_test tests/camera_test.cpp)
 target_link_libraries(camera_test PRIVATE camera)
 add_test(NAME camera COMMAND camera_test)
+
+add_executable(faults_test tests/faults_test.cpp)
+target_link_libraries(faults_test PRIVATE camera)
+add_test(NAME faults COMMAND faults_test)
 
 add_executable(gentl_test tests/gentl_test.cpp)
 target_link_libraries(gentl_test PRIVATE gentl)

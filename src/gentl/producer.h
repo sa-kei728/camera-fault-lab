@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "camera/camera.h"
+#include "camera/fault_log.h"
+#include "camera/faults.h"
 
 namespace fault_lab {
 
@@ -35,6 +37,7 @@ struct Buffer {
   std::uint32_t width = 0;
   std::uint32_t height = 0;
   std::size_t image_bytes = 0;
+  std::size_t filled_bytes = 0;  // less than image_bytes when incomplete
   std::uint64_t frame_id = 0;
   std::uint64_t timestamp_ns = 0;
 };
@@ -59,7 +62,7 @@ enum class Pace : std::uint8_t {
 // them, while no stream is open.
 struct Settings {
   Pace pace = Pace::kWait;
-  std::uint64_t dropped_image = kDroppedImage;  // 0: every image arrives
+  std::vector<Fault> faults = {{10, FaultKind::kDrop}};
 };
 
 struct Stream {
@@ -104,6 +107,9 @@ class Producer {
   Stream stream;
   std::unique_ptr<Camera> camera;  // from opening the device to closing it
   Settings settings;
+  FaultLog log;
+  // The acquisitions since the library was loaded. Closing it keeps the count.
+  std::uint64_t starts = 0;
   // Tests put another clock here, so that they do not depend on the speed of
   // the computer.
   std::uint64_t (*clock)() = steady_ns;
@@ -127,7 +133,8 @@ class Producer {
   // True while both the stream and the camera are started.
   bool acquiring() const;
 
-  // Starts to count the images and their times from the beginning.
+  // Starts to count the images and their times from the beginning. An
+  // acquisition is under way only when both the stream and the camera started.
   void restart();
 
   // Makes the images whose time has come. No thread does that by itself, so
@@ -149,6 +156,9 @@ class Producer {
   bool is_open(Module module) const;
   bool wants_images() const;
   bool is_due(std::uint64_t number) const;
+  const Fault* next_fault() const;
+  bool drops_next() const;
+  void drop_image();
   void make_image();
 };
 

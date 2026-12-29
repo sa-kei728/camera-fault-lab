@@ -11,10 +11,6 @@
 
 namespace fault_lab {
 
-// The one failure so far: this image is made, but never arrives. It is fixed
-// here until there is a settings file.
-constexpr std::uint64_t kDroppedImage = 10;
-
 // The description allows only letters, digits, and _ in these two names.
 constexpr const char* kVendor = "CameraFaultLab";
 constexpr const char* kModel = "FaultLabCamera";

@@ -6,8 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "camera/registers.h"
@@ -18,6 +22,7 @@ using namespace GenTL;
 
 namespace {
 
+using fault_lab::FaultKind;
 using fault_lab::Pace;
 using fault_lab::Producer;
 using fault_lab::Register;
@@ -168,12 +173,14 @@ struct Session {
 class With {
  public:
   explicit With(Settings settings, std::uint64_t (*clock)() = nullptr) {
-    Producer::instance().settings = settings;
+    Producer::instance().settings = std::move(settings);
+    Producer::instance().starts = 0;
     if (clock != nullptr) {
       Producer::instance().clock = clock;
     }
   }
   ~With() {
+    Producer::instance().log.close();
     Producer::instance().settings = Settings{};
     Producer::instance().clock = fault_lab::steady_ns;
   }
@@ -474,8 +481,105 @@ void check_image(const Session& session, BUFFER_HANDLE buffer,
   }
 }
 
+// Receives this many images with one buffer, and returns their numbers.
+std::vector<std::uint64_t> receive_numbers(const Session& session, int count) {
+  std::vector<std::uint64_t> numbers;
+  for (int i = 0; i < count; ++i) {
+    numbers.push_back(session.receive_number());
+  }
+  return numbers;
+}
+
+std::string content(const std::filesystem::path& path) {
+  std::ifstream file(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(file), {}};
+}
+
+void test_failures_and_their_log() {
+  using Numbers = std::vector<std::uint64_t>;
+  const std::filesystem::path path = "gentl_test.jsonl";
+  const With settings({Pace::kWait,
+                       {{1, FaultKind::kDrop},
+                        {4, FaultKind::kDrop},
+                        {5, FaultKind::kDrop},
+                        {7, FaultKind::kDrop, 0, 2},
+                        {8, FaultKind::kIncomplete, 0.5, 0}}});
+  CHECK(Producer::instance().log.open(path));
+  const Session session;
+  session.add_buffers(1);
+  for (const Numbers& expected :
+       {Numbers{2, 3, 6, 7, 8, 9}, Numbers{2, 3, 6, 8, 9}}) {
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    CHECK(receive_numbers(session, static_cast<int>(expected.size())) ==
+          expected);
+    CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+    CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+    CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  }
+  CHECK(content(path) ==
+        R"({"start": 1, "frame": 1, "kind": "drop"}
+{"start": 1, "frame": 4, "kind": "drop"}
+{"start": 1, "frame": 5, "kind": "drop"}
+{"start": 1, "frame": 8, "kind": "incomplete", "filled": 0.5}
+{"start": 2, "frame": 1, "kind": "drop"}
+{"start": 2, "frame": 4, "kind": "drop"}
+{"start": 2, "frame": 5, "kind": "drop"}
+{"start": 2, "frame": 7, "kind": "drop"}
+{"start": 2, "frame": 8, "kind": "incomplete", "filled": 0.5}
+)");
+  Producer::instance().log.close();
+  CHECK(std::filesystem::remove(path));
+}
+
+void test_an_incomplete_image() {
+  const With settings({Pace::kWait, {{2, FaultKind::kIncomplete, 0.3, 0}}});
+  constexpr std::size_t kFilled = 92160;  // 0.3 of the image
+  const Session session;
+  session.add_buffers(1);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  // The buffer is the same each time, so the zeros cannot be left over.
+  const std::uint64_t first = session.receive_number();
+  CHECK(first == 1);
+
+  BUFFER_HANDLE buffer = session.receive();
+  CHECK(session.number_in(buffer) == 2);
+  CHECK(session.about<bool8_t>(buffer, BUFFER_INFO_IS_INCOMPLETE) == 1);
+  CHECK(session.about<std::size_t>(buffer, BUFFER_INFO_SIZE_FILLED) == kFilled);
+  CHECK(session.about<std::size_t>(buffer, BUFFER_INFO_DATA_SIZE) ==
+        kImageBytes);
+  CHECK(session.about<std::size_t>(buffer, BUFFER_INFO_HEIGHT) == 480);
+  const auto* const pixels = static_cast<const std::uint8_t*>(
+      session.about<void*>(buffer, BUFFER_INFO_BASE));
+  for (std::size_t i = 0; i < kImageBytes; ++i) {
+    const std::size_t whole = (i % 640 + 2) % 256;
+    CHECK(pixels[i] == (i < kFilled ? whole : 0));
+  }
+
+  CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+  check_image(session, session.receive(), 3);
+}
+
+void test_an_image_without_a_buffer_has_no_failure() {
+  const With settings({Pace::kRealtime, {{2, FaultKind::kIncomplete, 0.5, 0}}},
+                      test_clock);
+  const std::filesystem::path path = "gentl_test.jsonl";
+  CHECK(Producer::instance().log.open(path));
+  const Session session;
+  session.add_buffers(1);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  move_clock_past(test_clock_ns, 2);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 1);
+  // The log has only what happened.
+  CHECK(content(path).empty());
+  Producer::instance().log.close();
+  CHECK(std::filesystem::remove(path));
+}
+
 void test_a_thousand_images() {
-  const With settings({Pace::kWait, 0});
+  const With settings({Pace::kWait, {}});
   const Session session;
   session.add_buffers(3);
   CHECK(session.start_stream() == GC_ERR_SUCCESS);
@@ -490,7 +594,7 @@ void test_a_thousand_images() {
 }
 
 void test_each_start_begins_with_the_first_image() {
-  const With settings({Pace::kWait, 0});
+  const With settings({Pace::kWait, {}});
   const Session session;
   session.add_buffers(2);
   for (int i = 0; i < 10; ++i) {
@@ -515,7 +619,7 @@ void test_each_start_begins_with_the_first_image() {
 }
 
 void test_realtime_follows_the_clock() {
-  const With settings({Pace::kRealtime, 0}, test_clock);
+  const With settings({Pace::kRealtime, {}}, test_clock);
   const Session session;
   session.add_buffers(2);
   CHECK(session.start_stream() == GC_ERR_SUCCESS);
@@ -541,7 +645,7 @@ void test_realtime_follows_the_clock() {
 }
 
 void test_realtime_loses_images_without_a_buffer() {
-  const With settings({Pace::kRealtime, 4}, test_clock);
+  const With settings({Pace::kRealtime, {{4, FaultKind::kDrop}}}, test_clock);
   const Session session;
   session.add_buffers(2);
   CHECK(session.start_stream() == GC_ERR_SUCCESS);
@@ -580,7 +684,7 @@ void test_realtime_loses_images_without_a_buffer() {
 }
 
 void test_realtime_makes_no_more_images_than_wanted() {
-  const With settings({Pace::kRealtime, 0}, test_clock);
+  const With settings({Pace::kRealtime, {}}, test_clock);
   const Session session;
   session.add_buffers(3);
   CHECK(session.start_stream(2) == GC_ERR_SUCCESS);
@@ -591,7 +695,7 @@ void test_realtime_makes_no_more_images_than_wanted() {
 }
 
 void test_images_that_wait_for_the_application() {
-  const With settings({Pace::kRealtime, 0}, test_clock);
+  const With settings({Pace::kRealtime, {}}, test_clock);
   const Session session;
   session.add_buffers(3);
   const auto make_two = [&] {
@@ -657,7 +761,7 @@ void test_images_that_wait_for_the_application() {
 
 // With the real clock, so only for what holds on a slow computer too.
 void test_realtime_waits() {
-  const With settings({Pace::kRealtime, 0});
+  const With settings({Pace::kRealtime, {}});
   const Session session;
   session.add_buffers(3);
   CHECK(session.start_stream() == GC_ERR_SUCCESS);
@@ -761,6 +865,9 @@ int main() {
   test_size_of_images();
   test_closing_the_stream_ends_the_acquisition();
   test_one_image_is_dropped();
+  test_failures_and_their_log();
+  test_an_incomplete_image();
+  test_an_image_without_a_buffer_has_no_failure();
   test_a_thousand_images();
   test_each_start_begins_with_the_first_image();
   test_realtime_follows_the_clock();

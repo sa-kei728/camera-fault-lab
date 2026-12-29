@@ -135,6 +135,9 @@ bool Producer::wants_images() const {
 }
 
 void Producer::restart() {
+  if (acquiring()) {
+    ++starts;
+  }
   stream.start_ns = clock();
   stream.last_number = 0;
   stream.delivered = 0;
@@ -145,13 +148,28 @@ bool Producer::is_due(std::uint64_t number) const {
   return clock() - stream.start_ns >= camera->time_of(number);
 }
 
+const Fault* Producer::next_fault() const {
+  return find_fault(settings.faults, starts, stream.last_number + 1);
+}
+
+bool Producer::drops_next() const {
+  const Fault* const fault = next_fault();
+  return fault != nullptr && fault->kind == FaultKind::kDrop;
+}
+
+// It takes no buffer, so only its number shows that it was there.
+void Producer::drop_image() {
+  log.add(log_line(*next_fault(), starts));
+  ++stream.last_number;
+}
+
 void Producer::catch_up() {
   if (settings.pace != Pace::kRealtime) {
     return;
   }
   while (wants_images() && is_due(stream.last_number + 1)) {
-    if (stream.last_number + 1 == settings.dropped_image) {
-      ++stream.last_number;
+    if (drops_next()) {
+      drop_image();
     } else if (stream.queue.empty()) {
       ++stream.last_number;
       ++stream.underruns;
@@ -182,6 +200,7 @@ std::size_t Producer::images_ready() const {
 }
 
 void Producer::make_image() {
+  const Fault* const fault = next_fault();
   Buffer& next = *stream.queue.front();
   stream.queue.pop_front();
   ++stream.last_number;
@@ -190,6 +209,13 @@ void Producer::make_image() {
   next.width = camera->width();
   next.height = camera->height();
   next.image_bytes = camera->payload_size();
+  next.filled_bytes = next.image_bytes;
+  if (fault != nullptr && fault->kind == FaultKind::kIncomplete) {
+    next.filled_bytes = filled_bytes(fault->filled, next.image_bytes);
+    std::fill(next.base + next.filled_bytes, next.base + next.image_bytes,
+              std::uint8_t{0});
+    log.add(log_line(*fault, starts));
+  }
   next.frame_id = stream.last_number;
   // The time when the image was due, and not when this function ran: a camera
   // does not get slower because the computer does.
@@ -203,9 +229,8 @@ void Producer::make_image() {
 
 Buffer& Producer::deliver() {
   if (stream.output.empty()) {
-    if (stream.last_number + 1 == settings.dropped_image) {
-      // It takes no buffer, so only its number shows that it was there.
-      ++stream.last_number;
+    while (drops_next()) {
+      drop_image();
     }
     make_image();
   }
