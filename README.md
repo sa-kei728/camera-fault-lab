@@ -13,7 +13,7 @@ A real camera rarely fails at the moment you want, so the error handling of a ca
 - **stall:** no image arrives for a set time.
 - **disconnect:** the camera stops answering.
 
-**Status:** the requirements of the first version (v0.1) are settled, and the camera can be used from an application: its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set, and [a settings file](docs/interfaces/settings.md) says which images fail. [Two recorders](samples/) show why a dropped image matters. Nothing is released yet. The work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
+**Status:** the requirements of the first version (v0.1) are settled, and the camera can be used from an application: its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set, and [a settings file](docs/interfaces/settings.md) says which images fail. [Two recorders](samples/) show why a dropped image matters. The files of each version are in the [releases](https://github.com/sa-kei728/camera-fault-lab/releases), and the work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
 
 This project does not claim to conform to GenICam, and has no connection with the EMVA. The standards and `GenTL.h` are not in this repository, and must not be added to it.
 
@@ -27,6 +27,12 @@ The camera makes monochrome images of 8 bits (`Mono8`) with a test pattern, for 
 - **Your own images:** the camera cannot play a video or show a picture.
 
 ## Getting Started
+
+### Use a released version
+
+Unpack the zip file for your system from the [releases](https://github.com/sa-kei728/camera-fault-lab/releases). Set `CAMERA_FAULT_CONFIG` to a [settings file](docs/interfaces/settings.md), such as `samples/drop.yaml` in the zip file, and let your application load `camera_fault_lab.cti`. The Linux file is built on Ubuntu 24.04. The Windows file has no signature, so [Smart App Control](docs/development.md#smart-app-control-of-windows-11) can block it.
+
+The rest of this section builds the camera from its source.
 
 ### Prerequisites
 
