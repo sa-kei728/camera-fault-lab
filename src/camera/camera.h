@@ -56,7 +56,11 @@ class Camera {
   // The bytes of an image. Mono8 has one for each pixel.
   std::uint32_t payload_size() const { return width_ * height_; }
 
-  // Writes payload_size() bytes: a gradient that moves by one pixel per image.
+  // The nanoseconds from the start of the acquisition to the image with this
+  // number, when nothing holds the camera up.
+  std::uint64_t time_of(std::uint64_t number) const;
+
+  // Writes payload_size() bytes: the image that TestPattern asks for.
   void render(std::uint64_t number, std::uint8_t* out) const;
 
   const std::string& description() const { return description_; }
@@ -71,6 +75,7 @@ class Camera {
   double frame_rate_ = 30;
   std::uint32_t width_ = 640;
   std::uint32_t height_ = 480;
+  std::uint32_t test_pattern_ = kTestPatternHorizontalRampMoving;
   std::uint32_t params_locked_ = 0;
   bool acquiring_ = false;
   bool streaming_ = false;

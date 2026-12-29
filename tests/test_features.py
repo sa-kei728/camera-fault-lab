@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 from genicam import genapi
 from harvesters.core import Harvester, ImageAcquirer
+from patterns import PATTERNS
 
 TIMEOUT_SECONDS = 10
 
@@ -48,7 +49,7 @@ EDGES = {
     "ExposureTime": ((1, 1.5, 1_000_000), (0, 0.999, 1_000_000.5, -1)),
     "AcquisitionFrameRate": ((1, 29.97, 1000), (0, 0.999, 1000.5, -1)),
     "PixelFormat": (("Mono8",), ("RGB8", "Mono10")),
-    "TestPattern": (("GreyHorizontalRampMoving",), ("Off", "NoSuchPattern")),
+    "TestPattern": (tuple(PATTERNS), ("Off", "NoSuchPattern")),
     "AcquisitionMode": (("Continuous",), ("SingleFrame",)),
 }
 
@@ -95,12 +96,16 @@ def check_edges(nodes: Any) -> None:
             feature.value = DEFAULTS[name]
 
 
-def fetch_images(acquirer: ImageAcquirer, count: int) -> list[np.ndarray]:
+def fetch_images(
+    acquirer: ImageAcquirer, count: int
+) -> list[tuple[int, int, np.ndarray]]:
+    """Return the number, the time in nanoseconds, and the pixels of each image."""
     images = []
     for _ in range(count):
         with acquirer.fetch(timeout=TIMEOUT_SECONDS) as buffer:
             part = buffer.payload.components[0]
-            images.append(part.data.reshape(part.height, part.width).copy())
+            pixels = part.data.reshape(part.height, part.width).copy()
+            images.append((buffer.frame_id, buffer.timestamp_ns, pixels))
     return images
 
 
@@ -109,8 +114,35 @@ def check_size_of_images(acquirer: ImageAcquirer) -> None:
     nodes.Width.value, nodes.Height.value = 72, 66
     assert nodes.PayloadSize.value == 72 * 66
     acquirer.start()
-    assert fetch_images(acquirer, 1)[0].shape == (66, 72)
+    assert fetch_images(acquirer, 1)[0][2].shape == (66, 72)
     acquirer.stop()
+
+
+def check_patterns(acquirer: ImageAcquirer) -> None:
+    nodes = acquirer.remote_device.node_map
+    for width, height in ((640, 480), (64, 64), (200, 1000)):
+        nodes.Width.value, nodes.Height.value = width, height
+        for name, expected in PATTERNS.items():
+            nodes.TestPattern.value = name
+            acquirer.start()
+            for number, _, pixels in fetch_images(acquirer, 70):
+                assert np.array_equal(pixels, expected(number, width, height)), (
+                    name,
+                    number,
+                )
+            acquirer.stop()
+    for name in ("Width", "Height", "TestPattern"):
+        getattr(nodes, name).value = DEFAULTS[name]
+
+
+def check_times(acquirer: ImageAcquirer) -> None:
+    frame_rate = acquirer.remote_device.node_map.AcquisitionFrameRate
+    for rate in (1000, 29.97, DEFAULTS["AcquisitionFrameRate"]):
+        frame_rate.value = rate
+        acquirer.start()
+        for number, time_ns, _ in fetch_images(acquirer, 20):
+            assert time_ns == round(number * 1e9 / rate), (rate, number, time_ns)
+        acquirer.stop()
 
 
 def check_fixed_while_acquiring(acquirer: ImageAcquirer) -> None:
@@ -137,9 +169,11 @@ def check_exposure_changes_nothing(acquirer: ImageAcquirer) -> None:
         exposure_time.value = during
         images += fetch_images(acquirer, 2)
         acquirer.stop()
-        series.append(np.stack(images))
-    assert np.array_equal(series[0], series[1])
-    assert np.array_equal(series[0], series[2])
+        series.append(images)
+    for others in series[1:]:
+        for first, other in zip(series[0], others, strict=True):
+            assert first[:2] == other[:2]
+            assert np.array_equal(first[2], other[2])
 
 
 def main() -> None:
@@ -151,9 +185,11 @@ def main() -> None:
             check_types_and_defaults(nodes)
             check_edges(nodes)
             check_size_of_images(acquirer)
+            check_patterns(acquirer)
+            check_times(acquirer)
             check_fixed_while_acquiring(acquirer)
             check_exposure_changes_nothing(acquirer)
-    print("The features have the right types, limits, and locks.")
+    print("The features have the right types, limits, locks, and images.")
 
 
 if __name__ == "__main__":

@@ -17,13 +17,20 @@ constexpr std::array<Module, 5> kModules = {
   throw Failure(GenTL::GC_ERR_INVALID_HANDLE, "the handle is not open");
 }
 
-std::uint64_t now_ns() {
+}  // namespace
+
+void discard(std::deque<Buffer*>& queue) {
+  for (Buffer* const buffer : queue) {
+    buffer->queued = false;
+  }
+  queue.clear();
+}
+
+std::uint64_t steady_ns() {
   const auto now = std::chrono::steady_clock::now().time_since_epoch();
   return static_cast<std::uint64_t>(
       std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
-
-}  // namespace
 
 Producer& Producer::instance() {
   static Producer producer;
@@ -115,39 +122,98 @@ void Producer::close_stream() {
 void Producer::unregister_event() {
   stream.event_registered = false;
   stream.kills = 0;
+  discard(stream.output);
   changed.notify_all();
 }
 
-std::size_t Producer::images_ready() const {
-  if (!stream.running || camera == nullptr || !camera->acquiring()) {
-    return 0;
-  }
-  return static_cast<std::size_t>(
-      std::min<std::uint64_t>(stream.queue.size(), stream.images_left));
+bool Producer::acquiring() const {
+  return stream.running && camera != nullptr && camera->acquiring();
 }
 
-Buffer& Producer::deliver() {
+bool Producer::wants_images() const {
+  return acquiring() && stream.images_left > 0;
+}
+
+void Producer::restart() {
+  stream.start_ns = clock();
+  stream.last_number = 0;
+  stream.delivered = 0;
+  stream.underruns = 0;
+}
+
+bool Producer::is_due(std::uint64_t number) const {
+  return clock() - stream.start_ns >= camera->time_of(number);
+}
+
+void Producer::catch_up() {
+  if (settings.pace != Pace::kRealtime) {
+    return;
+  }
+  while (wants_images() && is_due(stream.last_number + 1)) {
+    if (stream.last_number + 1 == settings.dropped_image) {
+      ++stream.last_number;
+    } else if (stream.queue.empty()) {
+      ++stream.last_number;
+      ++stream.underruns;
+    } else {
+      make_image();
+    }
+  }
+}
+
+std::chrono::nanoseconds Producer::until_next_image(
+    std::chrono::nanoseconds longest) const {
+  if (settings.pace != Pace::kRealtime || !wants_images()) {
+    return longest;
+  }
+  const std::uint64_t due =
+      stream.start_ns + camera->time_of(stream.last_number + 1);
+  const std::uint64_t now = clock();
+  return std::min(longest, std::chrono::nanoseconds(due > now ? due - now : 0));
+}
+
+std::size_t Producer::images_ready() const {
+  std::size_t ready = stream.output.size();
+  if (settings.pace == Pace::kWait && wants_images()) {
+    ready += static_cast<std::size_t>(
+        std::min<std::uint64_t>(stream.queue.size(), stream.images_left));
+  }
+  return ready;
+}
+
+void Producer::make_image() {
   Buffer& next = *stream.queue.front();
   stream.queue.pop_front();
   ++stream.last_number;
-  if (stream.last_number == kDroppedImage) {
-    // It takes no buffer, so only its number shows that it was there.
-    ++stream.last_number;
-  }
   camera->render(stream.last_number, next.base);
-  next.queued = false;
   next.filled = true;
   next.width = camera->width();
   next.height = camera->height();
   next.image_bytes = camera->payload_size();
   next.frame_id = stream.last_number;
-  next.timestamp_ns = now_ns();
-  ++stream.delivered;
+  // The time when the image was due, and not when this function ran: a camera
+  // does not get slower because the computer does.
+  next.timestamp_ns = camera->time_of(stream.last_number);
+  stream.output.push_back(&next);
   ++stream.events_fired;
   if (stream.images_left != GENTL_INFINITE) {
     --stream.images_left;
   }
-  return next;
+}
+
+Buffer& Producer::deliver() {
+  if (stream.output.empty()) {
+    if (stream.last_number + 1 == settings.dropped_image) {
+      // It takes no buffer, so only its number shows that it was there.
+      ++stream.last_number;
+    }
+    make_image();
+  }
+  Buffer& oldest = *stream.output.front();
+  stream.output.pop_front();
+  oldest.queued = false;
+  ++stream.delivered;
+  return oldest;
 }
 
 }  // namespace fault_lab

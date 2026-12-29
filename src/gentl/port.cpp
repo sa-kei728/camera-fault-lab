@@ -136,7 +136,11 @@ GC_ERROR GC_CALLTYPE GenTL::GCWritePort(PORT_HANDLE port, uint64_t address,
     }
     require(buffer, "pBuffer");
     require(size, "piSize");
+    const bool was_acquiring = producer.acquiring();
     require_done(producer.camera->write(address, buffer, *size));
+    if (!was_acquiring && producer.acquiring()) {
+      producer.restart();
+    }
     // AcquisitionStart may be what EventGetData waits for.
     producer.changed.notify_all();
   });

@@ -4,17 +4,12 @@ import sys
 
 import numpy as np
 from harvesters.core import Harvester
+from patterns import ramp
 
 WIDTH = 640
 HEIGHT = 480
 TIMEOUT_SECONDS = 10
 NUMBERS = [n for n in range(1, 32) if n != 10]  # the camera drops image 10
-
-
-def expected_image(number: int) -> np.ndarray:
-    """Return the test pattern: each pixel is the low byte of x + number."""
-    row = ((np.arange(WIDTH) + number) % 256).astype(np.uint8)
-    return np.tile(row, (HEIGHT, 1))
 
 
 def main() -> None:
@@ -38,7 +33,7 @@ def main() -> None:
                         part = buffer.payload.components[0]
                         assert (part.width, part.height) == (WIDTH, HEIGHT)
                         image = part.data.reshape(part.height, part.width)
-                        assert np.array_equal(image, expected_image(number))
+                        assert np.array_equal(image, ramp(number, WIDTH, HEIGHT))
                 acquirer.stop()
     print("Harvester found one camera and got the right images.")
 
