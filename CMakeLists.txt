@@ -30,7 +30,10 @@ else()
 endif()
 
 # The camera. It must not see GenTL, so that it can be tested without it.
-add_library(camera STATIC src/camera/camera.cpp src/camera/description.cpp)
+add_library(camera STATIC
+  src/camera/camera.cpp
+  src/camera/description.cpp
+  src/camera/pattern.cpp)
 target_include_directories(camera PUBLIC src)
 
 add_library(gentl OBJECT

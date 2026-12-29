@@ -63,6 +63,7 @@ GenTL::GC_ERROR locked(Body&& body) noexcept {
     if (!producer.initialized) {
       throw Failure(GenTL::GC_ERR_NOT_INITIALIZED, "GCInitLib comes first");
     }
+    producer.catch_up();
     body(producer, lock);
   });
 }

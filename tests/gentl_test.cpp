@@ -1,6 +1,7 @@
 // Tests the functions of GenTL directly, for what Harvester never does.
 #include <GenTL.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -11,12 +12,16 @@
 
 #include "camera/registers.h"
 #include "check.h"
+#include "gentl/producer.h"
 
 using namespace GenTL;
 
 namespace {
 
+using fault_lab::Pace;
+using fault_lab::Producer;
 using fault_lab::Register;
+using fault_lab::Settings;
 
 constexpr std::size_t kImageBytes = std::size_t{640} * 480;
 constexpr auto kParamsLockedAddress =
@@ -37,7 +42,7 @@ Number info(Ask&& ask) {
   Number value = {};
   INFO_DATATYPE type = INFO_DATATYPE_UNKNOWN;
   std::size_t size = sizeof value;
-  CHECK(ask(&type, &value, &size) == GC_ERR_SUCCESS);
+  CHECK(ask(&type, static_cast<void*>(&value), &size) == GC_ERR_SUCCESS);
   CHECK(type != INFO_DATATYPE_UNKNOWN);
   CHECK(size == sizeof value);
   return value;
@@ -100,12 +105,91 @@ struct Session {
     return write(Register::kAcquisitionStart, 1);
   }
 
+  GC_ERROR start_stream(std::uint64_t count = GENTL_INFINITE) const {
+    return DSStartAcquisition(stream, ACQ_START_FLAGS_DEFAULT, count);
+  }
+  GC_ERROR stop_stream() const {
+    return DSStopAcquisition(stream, ACQ_STOP_FLAGS_DEFAULT);
+  }
+
+  // Lets the stream have this many buffers of its own, all in the queue.
+  void add_buffers(int count) const {
+    for (int i = 0; i < count; ++i) {
+      BUFFER_HANDLE buffer = nullptr;
+      CHECK(DSAllocAndAnnounceBuffer(stream, kImageBytes, nullptr, &buffer) ==
+            GC_ERR_SUCCESS);
+      CHECK(DSQueueBuffer(stream, buffer) == GC_ERR_SUCCESS);
+    }
+  }
+
   GC_ERROR wait(std::uint64_t timeout_ms) const {
     EVENT_NEW_BUFFER_DATA data = {};
     std::size_t size = sizeof data;
     return EventGetData(event, &data, &size, timeout_ms);
   }
+
+  // The buffer with the next image, which has to be there within the time.
+  BUFFER_HANDLE receive(std::uint64_t timeout_ms = 0) const {
+    EVENT_NEW_BUFFER_DATA data = {};
+    std::size_t size = sizeof data;
+    CHECK(EventGetData(event, &data, &size, timeout_ms) == GC_ERR_SUCCESS);
+    return data.BufferHandle;
+  }
+
+  template <typename Number>
+  Number about(BUFFER_HANDLE buffer, BUFFER_INFO_CMD command) const {
+    return info<Number>([&](auto... out) {
+      return DSGetBufferInfo(stream, buffer, command, out...);
+    });
+  }
+  std::uint64_t number_in(BUFFER_HANDLE buffer) const {
+    return about<std::uint64_t>(buffer, BUFFER_INFO_FRAMEID);
+  }
+  // Also gives the buffer back.
+  std::uint64_t receive_number() const {
+    BUFFER_HANDLE buffer = receive();
+    const std::uint64_t number = number_in(buffer);
+    CHECK(DSQueueBuffer(stream, buffer) == GC_ERR_SUCCESS);
+    return number;
+  }
+
+  std::uint64_t count(STREAM_INFO_CMD command) const {
+    return info<std::uint64_t>(
+        [&](auto... out) { return DSGetInfo(stream, command, out...); });
+  }
+  std::size_t waiting_images() const {
+    return info<std::size_t>([&](auto... out) {
+      return DSGetInfo(stream, STREAM_INFO_NUM_AWAIT_DELIVERY, out...);
+    });
+  }
 };
+
+// Other settings than those of the library, until the end of a test.
+class With {
+ public:
+  explicit With(Settings settings, std::uint64_t (*clock)() = nullptr) {
+    Producer::instance().settings = settings;
+    if (clock != nullptr) {
+      Producer::instance().clock = clock;
+    }
+  }
+  ~With() {
+    Producer::instance().settings = Settings{};
+    Producer::instance().clock = fault_lab::steady_ns;
+  }
+  With(const With&) = delete;
+  With& operator=(const With&) = delete;
+};
+
+// A clock that stands still until a test moves it.
+std::uint64_t test_clock_ns = 0;
+std::uint64_t test_clock() { return test_clock_ns; }
+
+// At the 30 images in a second that the camera has at first. In the middle
+// between two images, so that rounding does not matter.
+void move_clock_past(std::uint64_t start_ns, std::uint64_t number) {
+  test_clock_ns = start_ns + number * 1'000'000'000 / 30 + 10'000'000;
+}
 
 void test_before_init() {
   TL_HANDLE system = nullptr;
@@ -363,6 +447,232 @@ void test_one_image_is_dropped() {
   CHECK(stream_count(STREAM_INFO_NUM_UNDERRUN) == 0);
 }
 
+void check_image(const Session& session, BUFFER_HANDLE buffer,
+                 std::uint64_t number) {
+  CHECK(session.number_in(buffer) == number);
+  // 30 images in a second, to the nearest nanosecond.
+  const std::uint64_t time_ns = (number * 1'000'000'000 + 15) / 30;
+  CHECK(session.about<std::uint64_t>(buffer, BUFFER_INFO_TIMESTAMP_NS) ==
+        time_ns);
+  CHECK(session.about<std::uint64_t>(buffer, BUFFER_INFO_TIMESTAMP) == time_ns);
+  CHECK(session.about<std::size_t>(buffer, BUFFER_INFO_WIDTH) == 640);
+  CHECK(session.about<std::size_t>(buffer, BUFFER_INFO_HEIGHT) == 480);
+  CHECK(session.about<std::uint64_t>(buffer, BUFFER_INFO_PIXELFORMAT) ==
+        0x01080001);  // Mono8
+  CHECK(session.about<std::size_t>(buffer, BUFFER_INFO_SIZE_FILLED) ==
+        kImageBytes);
+  CHECK(session.about<bool8_t>(buffer, BUFFER_INFO_IS_INCOMPLETE) == 0);
+
+  std::vector<std::uint8_t> row(640);
+  for (std::size_t x = 0; x < row.size(); ++x) {
+    row[x] = static_cast<std::uint8_t>((x + number) % 256);
+  }
+  const auto* pixels = static_cast<const std::uint8_t*>(
+      session.about<void*>(buffer, BUFFER_INFO_BASE));
+  for (std::size_t y = 0; y < 480; ++y) {
+    CHECK(std::equal(row.begin(), row.end(), pixels + y * row.size()));
+  }
+}
+
+void test_a_thousand_images() {
+  const With settings({Pace::kWait, 0});
+  const Session session;
+  session.add_buffers(3);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  for (std::uint64_t number = 1; number <= 1000; ++number) {
+    BUFFER_HANDLE buffer = session.receive();
+    check_image(session, buffer, number);
+    CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+  }
+  CHECK(session.count(STREAM_INFO_NUM_DELIVERED) == 1000);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+}
+
+void test_each_start_begins_with_the_first_image() {
+  const With settings({Pace::kWait, 0});
+  const Session session;
+  session.add_buffers(2);
+  for (int i = 0; i < 10; ++i) {
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    for (std::uint64_t number = 1; number <= 3; ++number) {
+      BUFFER_HANDLE buffer = session.receive();
+      check_image(session, buffer, number);
+      CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+    }
+    CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+    CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+    // Also when only the camera stops, and the stream goes on.
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    CHECK(session.receive_number() == 1);
+    // A second command to start changes nothing.
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    CHECK(session.receive_number() == 2);
+    CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+    CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  }
+}
+
+void test_realtime_follows_the_clock() {
+  const With settings({Pace::kRealtime, 0}, test_clock);
+  const Session session;
+  session.add_buffers(2);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  move_clock_past(0, 100);  // before the camera starts, no time counts
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  const std::uint64_t start = test_clock_ns;
+
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+  test_clock_ns = start + 33'333'332;
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+  test_clock_ns = start + 33'333'333;
+  BUFFER_HANDLE first = session.receive();
+  check_image(session, first, 1);
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+  CHECK(DSQueueBuffer(session.stream, first) == GC_ERR_SUCCESS);
+
+  // However late the application asks, the times are those of the camera.
+  move_clock_past(start, 3);
+  CHECK(session.waiting_images() == 2);
+  check_image(session, session.receive(), 2);
+  check_image(session, session.receive(), 3);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+}
+
+void test_realtime_loses_images_without_a_buffer() {
+  const With settings({Pace::kRealtime, 4}, test_clock);
+  const Session session;
+  session.add_buffers(2);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  const std::uint64_t start = test_clock_ns;
+
+  // 1 and 2 take the buffers. 3, 5, and 6 find none, and 4 is the failure
+  // that the settings ask for, so it counts as something else.
+  move_clock_past(start, 6);
+  CHECK(session.waiting_images() == 2);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 3);
+  CHECK(session.count(STREAM_INFO_NUM_STARTED) == 6);
+  CHECK(session.count(STREAM_INFO_NUM_DELIVERED) == 0);
+  CHECK(session.receive_number() == 1);
+  CHECK(session.receive_number() == 2);
+  CHECK(session.count(STREAM_INFO_NUM_DELIVERED) == 2);
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+
+  // A buffer comes back too late for 7.
+  BUFFER_HANDLE buffer = nullptr;
+  move_clock_past(start, 7);
+  buffer = session.receive();
+  CHECK(session.number_in(buffer) == 7);
+  move_clock_past(start, 9);
+  CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 4);
+  move_clock_past(start, 10);
+  CHECK(session.receive_number() == 8);
+  CHECK(session.receive_number() == 10);
+
+  // The counts begin again too.
+  CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+  CHECK(session.count(STREAM_INFO_NUM_STARTED) == 0);
+}
+
+void test_realtime_makes_no_more_images_than_wanted() {
+  const With settings({Pace::kRealtime, 0}, test_clock);
+  const Session session;
+  session.add_buffers(3);
+  CHECK(session.start_stream(2) == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  move_clock_past(test_clock_ns, 9);
+  CHECK(session.waiting_images() == 2);
+  CHECK(session.count(STREAM_INFO_NUM_UNDERRUN) == 0);
+}
+
+void test_images_that_wait_for_the_application() {
+  const With settings({Pace::kRealtime, 0}, test_clock);
+  const Session session;
+  session.add_buffers(3);
+  const auto make_two = [&] {
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    move_clock_past(test_clock_ns, 2);
+    CHECK(session.waiting_images() == 2);
+    CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+    CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  };
+  const auto queued = [&] {
+    return info<std::size_t>([&](auto... out) {
+      return DSGetInfo(session.stream, STREAM_INFO_NUM_QUEUED, out...);
+    });
+  };
+
+  // They stay after the end, and their buffers cannot go before them.
+  make_two();
+  CHECK(session.waiting_images() == 2);
+  CHECK(queued() == 1);
+  BUFFER_HANDLE first = session.receive();
+  CHECK(session.number_in(first) == 1);
+  std::size_t busy = 0;
+  for (std::uint32_t i = 0; i < 3; ++i) {
+    BUFFER_HANDLE buffer = nullptr;
+    CHECK(DSGetBufferID(session.stream, i, &buffer) == GC_ERR_SUCCESS);
+    if (buffer != first) {
+      CHECK(DSRevokeBuffer(session.stream, buffer, nullptr, nullptr) ==
+            GC_ERR_BUSY);
+      ++busy;
+    }
+  }
+  CHECK(busy == 2);
+
+  // Only the buffer that the application has goes back.
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_UNQUEUED_TO_INPUT) ==
+        GC_ERR_SUCCESS);
+  CHECK(session.waiting_images() == 1);
+  CHECK(queued() == 2);
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_ALL_TO_INPUT) == GC_ERR_SUCCESS);
+  CHECK(session.waiting_images() == 0);
+  CHECK(queued() == 3);
+
+  make_two();
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_OUTPUT_DISCARD) ==
+        GC_ERR_SUCCESS);
+  CHECK(session.waiting_images() == 0);
+  CHECK(queued() == 1);
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_ALL_TO_INPUT) == GC_ERR_SUCCESS);
+
+  make_two();
+  CHECK(EventFlush(session.event) == GC_ERR_SUCCESS);
+  CHECK(session.wait(0) == GC_ERR_TIMEOUT);
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_ALL_TO_INPUT) == GC_ERR_SUCCESS);
+
+  make_two();
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_ALL_DISCARD) == GC_ERR_SUCCESS);
+  CHECK(session.waiting_images() == 0);
+  CHECK(queued() == 0);
+  CHECK(DSRevokeBuffer(session.stream, first, nullptr, nullptr) ==
+        GC_ERR_SUCCESS);
+}
+
+// With the real clock, so only for what holds on a slow computer too.
+void test_realtime_waits() {
+  const With settings({Pace::kRealtime, 0});
+  const Session session;
+  session.add_buffers(3);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  const auto start = std::chrono::steady_clock::now();
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  check_image(session, session.receive(GENTL_INFINITE), 1);
+  check_image(session, session.receive(60'000), 2);
+  CHECK(std::chrono::steady_clock::now() - start >=
+        std::chrono::nanoseconds(66'666'667));
+
+  CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+  CHECK(DSFlushQueue(session.stream, ACQ_QUEUE_ALL_DISCARD) == GC_ERR_SUCCESS);
+  CHECK(session.wait(1) == GC_ERR_TIMEOUT);
+}
+
 void test_close_one_by_one() {
   const Session session;
   CHECK(GCUnregisterEvent(session.stream, EVENT_NEW_BUFFER) == GC_ERR_SUCCESS);
@@ -451,6 +761,13 @@ int main() {
   test_size_of_images();
   test_closing_the_stream_ends_the_acquisition();
   test_one_image_is_dropped();
+  test_a_thousand_images();
+  test_each_start_begins_with_the_first_image();
+  test_realtime_follows_the_clock();
+  test_realtime_loses_images_without_a_buffer();
+  test_realtime_makes_no_more_images_than_wanted();
+  test_images_that_wait_for_the_application();
+  test_realtime_waits();
   test_close_one_by_one();
   test_missing_functions();
   test_small_buffer_is_refused();

@@ -66,7 +66,7 @@ FLT-03は、切断の番号より手前まで正常に届けば合格です。st
 
 濃淡は256枚で同じ画像に戻ります。長い撮影で抜けを目で探すときは、番号の表示を使います。
 
-機能名のTestPatternは、[SFNC 2.0](https://www.emva.org/wp-content/uploads/GenICam_SFNC_2_0_0.pdf)の4.30節にあります(目次で確認済み)。模様ごとの値の名前は、Issue 5で規格の本文と照合して決めます。実物でも、[IDSのカメラ](https://www.1stvision.com/cameras/IDS/IDS-manuals/en/test-pattern.html)は、FPGAで作る濃淡や、1枚ごとに明るくなる模様を持っています。
+機能名のTestPatternは、[SFNC 2.0](https://www.emva.org/wp-content/uploads/GenICam_SFNC_2_0_0.pdf)の4.30節にあります(目次で確認済み)。模様ごとの値の名前は、上から順に `GreyHorizontalRampMoving`、`VerticalLineMoving`、`FrameCounter` です。SFNC 2.8と照合して決めました([D-5](decisions/D-5.md))。実物でも、[IDSのカメラ](https://www.1stvision.com/cameras/IDS/IDS-manuals/en/test-pattern.html)は、FPGAで作る濃淡や、1枚ごとに明るくなる模様を持っています。
 
 ## 設定ファイルの要求
 

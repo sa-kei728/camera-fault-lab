@@ -1,5 +1,6 @@
 #include "camera/description.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <iomanip>
 #include <sstream>
@@ -24,7 +25,7 @@ const char* const kAfterNames = R"("
     SchemaMajorVersion="1" SchemaMinorVersion="1" SchemaSubMinorVersion="0"
     MajorVersion="0" MinorVersion="1" SubMinorVersion="0"
     ProductGuid="37ED3440-B217-42C6-AE94-4AB83FA94D07"
-    VersionGuid="E44762AE-2A43-49B4-9B5C-65BFE964600D">
+    VersionGuid="3F575F66-D206-4143-A9A2-63C25705E91F">
   <Category Name="Root" NameSpace="Standard">
     <pFeature>DeviceControl</pFeature>
     <pFeature>ImageFormatControl</pFeature>
@@ -124,13 +125,16 @@ void add_float(std::ostream& xml, const Feature& feature,
   add_register(xml, feature);
 }
 
-// An enumeration with one entry, because the camera has only one choice yet.
+template <std::size_t Count>
 void add_enumeration(std::ostream& xml, const Feature& feature,
-                     const char* entry, std::uint32_t value) {
+                     const Choices<Count>& choices) {
   begin_feature(xml, "Enumeration", feature);
-  xml << "    <EnumEntry Name=\"" << entry << "\" NameSpace=\"Standard\">\n"
-      << "      <Value>" << value << "</Value>\n"
-      << "    </EnumEntry>\n";
+  for (const Choice& entry : choices.entries) {
+    xml << "    <EnumEntry Name=\"" << entry.name
+        << "\" NameSpace=\"Standard\">\n"
+        << "      <Value>" << entry.value << "</Value>\n"
+        << "    </EnumEntry>\n";
+  }
   add_value(xml, feature);
   xml << "  </Enumeration>\n";
   add_register(xml, feature);
@@ -165,12 +169,10 @@ std::string make_description() {
   add_string(xml, "DeviceSerialNumber", "Expert", kSerialNumber);
   add_integer(xml, {"Width", Register::kWidth}, kWidthRange);
   add_integer(xml, {"Height", Register::kHeight}, kHeightRange);
-  add_enumeration(xml, {"PixelFormat", Register::kPixelFormat}, "Mono8",
-                  kPixelFormatMono8);
-  add_enumeration(xml, {"TestPattern", Register::kTestPattern},
-                  "GreyHorizontalRampMoving", kTestPatternHorizontalRampMoving);
+  add_enumeration(xml, {"PixelFormat", Register::kPixelFormat}, kPixelFormats);
+  add_enumeration(xml, {"TestPattern", Register::kTestPattern}, kTestPatterns);
   add_enumeration(xml, {"AcquisitionMode", Register::kAcquisitionMode},
-                  "Continuous", kAcquisitionModeContinuous);
+                  kAcquisitionModes);
   add_command(xml, {"AcquisitionStart", Register::kAcquisitionStart});
   add_command(xml, {"AcquisitionStop", Register::kAcquisitionStop});
   add_float(xml, {"AcquisitionFrameRate", Register::kAcquisitionFrameRate},

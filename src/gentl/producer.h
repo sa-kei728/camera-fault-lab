@@ -3,6 +3,7 @@
 
 #include <GenTL.h>
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -48,20 +49,44 @@ enum class Module : std::uint8_t {
   kStream,
 };
 
+// What decides when the camera makes an image.
+enum class Pace : std::uint8_t {
+  kRealtime,  // the frame rate, also when no buffer is free
+  kWait,      // the application: an image is made when it asks for one
+};
+
+// These are fixed here until there is a settings file. Only the tests change
+// them, while no stream is open.
+struct Settings {
+  Pace pace = Pace::kWait;
+  std::uint64_t dropped_image = kDroppedImage;  // 0: every image arrives
+};
+
 struct Stream {
   bool open = false;
   bool running = false;
   std::map<void*, std::unique_ptr<Buffer>> buffers;
+  // A buffer waits in the first queue for an image, and in the second one,
+  // with the image, for the application. With Pace::kWait the second one stays
+  // empty.
   std::deque<Buffer*> queue;
+  std::deque<Buffer*> output;
   std::uint64_t images_left = 0;
-  // Both count from the start of the acquisition.
+  // These start again with each acquisition.
+  std::uint64_t start_ns = 0;     // on the clock of the producer
   std::uint64_t last_number = 0;  // of the images that the camera made
   std::uint64_t delivered = 0;
+  std::uint64_t underruns = 0;  // images that found no buffer
 
   bool event_registered = false;
   std::uint64_t events_fired = 0;
   std::uint64_t kills = 0;  // calls of EventGetData that have to end
 };
+
+// Takes all buffers out of one of the queues.
+void discard(std::deque<Buffer*>& queue);
+
+std::uint64_t steady_ns();
 
 class Producer {
  public:
@@ -78,6 +103,10 @@ class Producer {
   bool device_announced = false;
   Stream stream;
   std::unique_ptr<Camera> camera;  // from opening the device to closing it
+  Settings settings;
+  // Tests put another clock here, so that they do not depend on the speed of
+  // the computer.
+  std::uint64_t (*clock)() = steady_ns;
 
   static void* handle(Module module);
   static void* event_handle();
@@ -95,14 +124,32 @@ class Producer {
   void close_stream();
   void unregister_event();
 
+  // True while both the stream and the camera are started.
+  bool acquiring() const;
+
+  // Starts to count the images and their times from the beginning.
+  void restart();
+
+  // Makes the images whose time has come. No thread does that by itself, so
+  // each function of GenTL calls this before anything else. That gives the
+  // same result, because an application sees images only through a function.
+  void catch_up();
+
+  // The time until catch_up() has something to do, at most the given one.
+  std::chrono::nanoseconds until_next_image(
+      std::chrono::nanoseconds longest) const;
+
   // The number of images that EventGetData could return without waiting.
   std::size_t images_ready() const;
 
-  // Fills the buffer that waits longest. Only when images_ready() is not 0.
+  // Hands over the oldest image. Only when images_ready() is not 0.
   Buffer& deliver();
 
  private:
   bool is_open(Module module) const;
+  bool wants_images() const;
+  bool is_due(std::uint64_t number) const;
+  void make_image();
 };
 
 }  // namespace fault_lab

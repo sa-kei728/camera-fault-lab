@@ -2,6 +2,8 @@
 // description tells them to the application.
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace fault_lab {
@@ -26,15 +28,44 @@ struct FloatRange {
   }
 };
 
+// The value of an enumeration, and the name that applications see.
+struct Choice {
+  const char* name;
+  std::uint32_t value;
+};
+
+template <std::size_t Count>
+struct Choices {
+  std::array<Choice, Count> entries;
+
+  constexpr bool contains(std::uint32_t value) const {
+    for (const Choice& entry : entries) {
+      if (entry.value == value) {
+        return true;
+      }
+    }
+    return false;
+  }
+};
+
 constexpr IntegerRange kWidthRange = {64, 4096, 8};
 constexpr IntegerRange kHeightRange = {64, 4096, 2};
 constexpr IntegerRange kParamsLockedRange = {0, 1, 1};
 constexpr FloatRange kExposureTimeRange = {1, 1'000'000};  // microseconds
 constexpr FloatRange kFrameRateRange = {1, 1000};          // Hz
 
-// The features with only one choice so far.
 constexpr std::uint32_t kPixelFormatMono8 = 0x01080001;
 constexpr std::uint32_t kAcquisitionModeContinuous = 0;
 constexpr std::uint32_t kTestPatternHorizontalRampMoving = 0;
+constexpr std::uint32_t kTestPatternVerticalLineMoving = 1;
+constexpr std::uint32_t kTestPatternFrameCounter = 2;
+
+constexpr Choices<1> kPixelFormats = {{{{"Mono8", kPixelFormatMono8}}}};
+constexpr Choices<1> kAcquisitionModes = {
+    {{{"Continuous", kAcquisitionModeContinuous}}}};
+constexpr Choices<3> kTestPatterns = {
+    {{{"GreyHorizontalRampMoving", kTestPatternHorizontalRampMoving},
+      {"VerticalLineMoving", kTestPatternVerticalLineMoving},
+      {"FrameCounter", kTestPatternFrameCounter}}}};
 
 }  // namespace fault_lab

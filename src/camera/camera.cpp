@@ -1,9 +1,11 @@
 #include "camera/camera.h"
 
 #include <array>
+#include <cmath>
 #include <cstring>
 
 #include "camera/description.h"
+#include "camera/pattern.h"
 #include "camera/range.h"
 
 namespace fault_lab {
@@ -75,7 +77,7 @@ Access Camera::read(std::uint64_t address, void* out, std::size_t size) const {
   put(Register::kHeight, height_);
   put(Register::kPixelFormat, kPixelFormatMono8);
   put(Register::kPayloadSize, payload_size());
-  put(Register::kTestPattern, kTestPatternHorizontalRampMoving);
+  put(Register::kTestPattern, test_pattern_);
   put(Register::kAcquisitionMode, kAcquisitionModeContinuous);
   put(Register::kParamsLocked, params_locked_);
   std::memcpy(out, bytes.data() + (address - kFirstRegister), size);
@@ -124,7 +126,7 @@ Access Camera::write_integer(Register target, std::uint32_t value) {
     case Register::kPayloadSize:
       return Access::kNotWritable;
     case Register::kTestPattern:
-      return accept_only(kTestPatternHorizontalRampMoving, value);
+      return store(kTestPatterns, value, test_pattern_);
     case Register::kAcquisitionMode:
       return accept_only(kAcquisitionModeContinuous, value);
     case Register::kAcquisitionStart:
@@ -145,11 +147,21 @@ bool Camera::is_locked(Register target) const {
          (params_locked_ != 0 || acquiring_ || streaming_);
 }
 
+std::uint64_t Camera::time_of(std::uint64_t number) const {
+  constexpr double kNsPerSecond = 1e9;
+  return static_cast<std::uint64_t>(
+      std::llround(static_cast<double>(number) * kNsPerSecond / frame_rate_));
+}
+
 void Camera::render(std::uint64_t number, std::uint8_t* out) const {
-  for (std::uint32_t y = 0; y < height_; ++y) {
-    for (std::uint32_t x = 0; x < width_; ++x) {
-      *out++ = static_cast<std::uint8_t>(x + number);
-    }
+  const Image image = {width_, height_, out};
+  switch (test_pattern_) {
+    case kTestPatternVerticalLineMoving:
+      return draw_line(number, image);
+    case kTestPatternFrameCounter:
+      return draw_counter(number, image);
+    default:
+      return draw_ramp(number, image);
   }
 }
 

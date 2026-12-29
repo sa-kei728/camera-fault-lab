@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "check.h"
@@ -107,7 +108,9 @@ void test_limits() {
   check_limit(Register::kHeight, 66U, 67U);
   check_limit(Register::kParamsLocked, 1U, 2U);
   check_limit(Register::kPixelFormat, 0x01080001U, 0x01100003U);
-  check_limit(Register::kTestPattern, 0U, 1U);
+  check_limit(Register::kTestPattern, 0U, 3U);
+  check_limit(Register::kTestPattern, 1U, 3U);
+  check_limit(Register::kTestPattern, 2U, 0xFFFFFFFFU);
   check_limit(Register::kAcquisitionMode, 0U, 1U);
 
   constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
@@ -214,7 +217,7 @@ void test_description() {
                     text.size()) == Access::kInvalidAddress);
 }
 
-void test_image() {
+void test_ramp() {
   constexpr std::uint8_t kGuard = 0xA5;
   Camera camera;
   CHECK(write(camera, Register::kWidth, 320) == Access::kOk);
@@ -228,6 +231,99 @@ void test_image() {
   CHECK(image.back() == kGuard);
   CHECK(image_of(camera, 257) == image_of(camera, 1));
   CHECK(image_of(camera, std::uint64_t{0x100000002}).at(0) == 2);
+}
+
+Camera small_camera(std::uint32_t pattern) {
+  Camera camera;
+  CHECK(write(camera, Register::kWidth, 64) == Access::kOk);
+  CHECK(write(camera, Register::kHeight, 64) == Access::kOk);
+  CHECK(write(camera, Register::kTestPattern, pattern) == Access::kOk);
+  return camera;
+}
+
+void test_line() {
+  const Camera camera = small_camera(1);
+  // After the last column, it starts again on the left.
+  for (const std::uint64_t number : {1U, 63U, 64U, 65U}) {
+    const std::vector<std::uint8_t> image = image_of(camera, number);
+    for (std::size_t i = 0; i < image.size(); ++i) {
+      CHECK(image[i] == (i % 64 == number % 64 ? 255 : 0));
+    }
+  }
+}
+
+// The box with the digits, one character for each cell. Each cell has to have
+// one color, and around the box there has to be the gradient.
+std::string box_of(const Camera& camera, std::uint64_t number,
+                   std::size_t columns, std::size_t scale) {
+  constexpr std::size_t kRows = 9;
+  const std::vector<std::uint8_t> image = image_of(camera, number);
+  const std::size_t width = camera.width();
+  const std::size_t left = (width - columns * scale) / 2;
+  const std::size_t top = (camera.height() - kRows * scale) / 2;
+  std::string cells(columns * kRows, '?');
+  for (std::size_t i = 0; i < image.size(); ++i) {
+    const std::size_t x = i % width;
+    const std::size_t y = i / width;
+    if (x < left || x >= left + columns * scale || y < top ||
+        y >= top + kRows * scale) {
+      CHECK(image[i] == (x + number) % 256);
+      continue;
+    }
+    CHECK(image[i] == 0 || image[i] == 255);
+    const char color = image[i] == 0 ? '.' : '#';
+    char& cell = cells.at((y - top) / scale * columns + (x - left) / scale);
+    CHECK(cell == '?' || cell == color);
+    cell = color;
+  }
+  return cells;
+}
+
+void test_counter() {
+  Camera camera;
+  CHECK(write(camera, Register::kTestPattern, 2) == Access::kOk);
+  // 37 columns fit 17 times into 640 pixels.
+  CHECK(box_of(camera, 12'345, 37, 17) ==
+        "....................................."
+        "..###....#....###..#####....#..#####."
+        ".#...#..##...#...#....#....##..#....."
+        ".#..##...#.......#...#....#.#..####.."
+        ".#.#.#...#......#.....#..#..#......#."
+        ".##..#...#.....#.......#.#####.....#."
+        ".#...#...#....#....#...#....#..#...#."
+        "..###...###..#####..###.....#...###.."
+        ".....................................");
+}
+
+void test_counter_on_a_small_image() {
+  const Camera camera = small_camera(2);
+  // The other digits, and one more digit than usual.
+  CHECK(box_of(camera, 1'067'890, 43, 1) ==
+        "..........................................."
+        "...#....###....##..#####..###...###...###.."
+        "..##...#...#..#........#.#...#.#...#.#...#."
+        "...#...#..##.#........#..#...#.#...#.#..##."
+        "...#...#.#.#.####....#....###...####.#.#.#."
+        "...#...##..#.#...#..#....#...#.....#.##..#."
+        "...#...#...#.#...#..#....#...#....#..#...#."
+        "..###...###...###...#.....###...##....###.."
+        "...........................................");
+  // Ten digits fit, so the first two of twelve are left out.
+  CHECK(box_of(camera, 991'234'567'890, 61, 1) ==
+        box_of(camera, 1'234'567'890, 61, 1));
+}
+
+void test_times() {
+  Camera camera;
+  CHECK(camera.time_of(0) == 0);
+  CHECK(camera.time_of(1) == 33'333'333);
+  CHECK(camera.time_of(2) == 66'666'667);
+  CHECK(camera.time_of(3) == 100'000'000);
+  CHECK(write_float(camera, Register::kExposureTime, 1e6) == Access::kOk);
+  CHECK(camera.time_of(3) == 100'000'000);
+  CHECK(write_float(camera, Register::kAcquisitionFrameRate, 1000) ==
+        Access::kOk);
+  CHECK(camera.time_of(1) == 1'000'000);
 }
 
 void test_exposure_time_does_not_change_the_image() {
@@ -248,6 +344,10 @@ int main() {
   test_addresses_outside();
   test_writes_that_are_not_one_register();
   test_description();
-  test_image();
+  test_ramp();
+  test_line();
+  test_counter();
+  test_counter_on_a_small_image();
+  test_times();
   test_exposure_time_does_not_change_the_image();
 }

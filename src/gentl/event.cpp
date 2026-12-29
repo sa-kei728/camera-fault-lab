@@ -13,7 +13,7 @@ using namespace GenTL;
 namespace {
 
 // Longer waits count as endless, because adding them to the clock overflows.
-constexpr std::uint64_t kLongestWaitMs = 1000ULL * 60 * 60 * 24 * 365;
+constexpr std::chrono::milliseconds kLongestWait = std::chrono::hours(24) * 365;
 
 void require_new_buffer(const Producer& producer, EVENTSRC_HANDLE source,
                         EVENT_TYPE event) {
@@ -29,11 +29,22 @@ void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
     return !producer.stream.event_registered || producer.stream.kills > 0 ||
            producer.images_ready() > 0;
   };
-  if (timeout_ms > kLongestWaitMs) {
-    producer.changed.wait(lock, has_ended);
-  } else if (!producer.changed.wait_for(
-                 lock, std::chrono::milliseconds(timeout_ms), has_ended)) {
-    throw Failure(GC_ERR_TIMEOUT, "no image arrived in time");
+  using Clock = std::chrono::steady_clock;
+  const Clock::time_point start = Clock::now();
+  const bool is_endless =
+      timeout_ms > static_cast<std::uint64_t>(kLongestWait.count());
+  const std::chrono::milliseconds timeout =
+      is_endless ? kLongestWait : std::chrono::milliseconds(timeout_ms);
+  while (!has_ended()) {
+    std::chrono::nanoseconds left = kLongestWait;
+    if (!is_endless) {
+      left = start + timeout - Clock::now();
+    }
+    if (left <= std::chrono::nanoseconds::zero()) {
+      throw Failure(GC_ERR_TIMEOUT, "no image arrived in time");
+    }
+    producer.changed.wait_for(lock, producer.until_next_image(left));
+    producer.catch_up();
   }
   if (!producer.stream.event_registered) {
     throw Failure(GC_ERR_ABORT, "the event was unregistered");
@@ -113,11 +124,12 @@ GC_ERROR GC_CALLTYPE GenTL::EventGetInfo(EVENT_HANDLE event,
   });
 }
 
-// No event waits in a queue, because an image is made only when one is asked
-// for.
+// Each event belongs to a buffer that waits with its image.
 GC_ERROR GC_CALLTYPE GenTL::EventFlush(EVENT_HANDLE event) {
-  return locked(
-      [&](Producer& producer, auto&) { producer.require_event(event); });
+  return locked([&](Producer& producer, auto&) {
+    producer.require_event(event);
+    discard(producer.stream.output);
+  });
 }
 
 GC_ERROR GC_CALLTYPE GenTL::EventKill(EVENT_HANDLE event) {

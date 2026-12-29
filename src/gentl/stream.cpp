@@ -26,7 +26,7 @@ Info stream_info(const Producer& producer, STREAM_INFO_CMD command) {
     case STREAM_INFO_NUM_STARTED:
       return stream.last_number;
     case STREAM_INFO_NUM_UNDERRUN:
-      return std::uint64_t{0};
+      return stream.underruns;
     case STREAM_INFO_NUM_ANNOUNCED:
       return Size{stream.buffers.size()};
     case STREAM_INFO_NUM_QUEUED:
@@ -142,11 +142,10 @@ void enqueue(Stream& stream, Buffer& buffer) {
   buffer.filled = false;
 }
 
-void discard_queue(Stream& stream) {
-  for (Buffer* const buffer : stream.queue) {
-    buffer->queued = false;
+void enqueue_all(Stream& stream) {
+  for (const auto& entry : stream.buffers) {
+    enqueue(stream, *entry.second);
   }
-  stream.queue.clear();
 }
 
 }  // namespace
@@ -227,8 +226,6 @@ GC_ERROR GC_CALLTYPE GenTL::DSQueueBuffer(DS_HANDLE stream,
   });
 }
 
-// An image is made only when EventGetData asks for it. So no image ever waits
-// for its delivery, and there is nothing to do for those.
 GC_ERROR GC_CALLTYPE GenTL::DSFlushQueue(DS_HANDLE stream,
                                          ACQ_QUEUE_TYPE operation) {
   return locked([&](Producer& producer, auto&) {
@@ -237,15 +234,18 @@ GC_ERROR GC_CALLTYPE GenTL::DSFlushQueue(DS_HANDLE stream,
       case ACQ_QUEUE_INPUT_TO_OUTPUT:
         throw Failure(GC_ERR_NOT_IMPLEMENTED, "no delivery without an image");
       case ACQ_QUEUE_OUTPUT_DISCARD:
+        discard(producer.stream.output);
         break;
       case ACQ_QUEUE_ALL_TO_INPUT:
+        discard(producer.stream.output);
+        enqueue_all(producer.stream);
+        break;
       case ACQ_QUEUE_UNQUEUED_TO_INPUT:
-        for (const auto& entry : producer.stream.buffers) {
-          enqueue(producer.stream, *entry.second);
-        }
+        enqueue_all(producer.stream);
         break;
       case ACQ_QUEUE_ALL_DISCARD:
-        discard_queue(producer.stream);
+        discard(producer.stream.queue);
+        discard(producer.stream.output);
         break;
       default:
         throw Failure(GC_ERR_INVALID_PARAMETER, "unknown operation");
@@ -269,8 +269,7 @@ GC_ERROR GC_CALLTYPE GenTL::DSStartAcquisition(DS_HANDLE stream,
     state.running = true;
     producer.camera->set_streaming(true);
     state.images_left = image_count;
-    state.last_number = 0;
-    state.delivered = 0;
+    producer.restart();
     producer.changed.notify_all();
   });
 }
