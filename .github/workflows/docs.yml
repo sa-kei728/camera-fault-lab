@@ -1,4 +1,5 @@
 # Checks the documents: the translations have the same shape, and links and named sections exist.
+# It also checks that nothing of GenICam is in the repository. That is here because this check is required.
 name: docs
 
 on:
@@ -24,3 +25,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check_docs.py
+      - run: python3 scripts/check_files.py

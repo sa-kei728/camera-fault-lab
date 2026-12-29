@@ -1,0 +1,5 @@
+# What scripts/lint.py needs.
+clang-format==23.1.8
+clang-tidy==23.1.8
+mypy==2.5.0
+ruff==0.17.8

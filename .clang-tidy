@@ -1,0 +1,12 @@
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  performance-*,
+  readability-function-cognitive-complexity
+WarningsAsErrors: "*"
+HeaderFilterRegex: "(src|tests)/"
+CheckOptions:
+  # The limit of docs/rules.md. CHECK of the tests must not count as branches.
+  readability-function-cognitive-complexity.Threshold: 10
+  readability-function-cognitive-complexity.IgnoreMacros: true

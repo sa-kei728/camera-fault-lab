@@ -13,7 +13,7 @@
 - **停止(stall):** 指定した時間、画像が届かない。
 - **切断(disconnect):** カメラが応答しなくなる。
 
-**状態:** 最初の版(v0.1)の要求仕様が確定した段階で、まだ動くものはありません。作業は[Issue](https://github.com/sa-kei728/camera-fault-lab/issues)で進めます。最初の区切りはIssue #1〜#3で、ここで続けるかどうかを決めます。
+**状態:** 最初の版(v0.1)の要求仕様が確定し、最初の一歩が動いています。固定の画像を送る仮想カメラが1台あり、失敗はまだ起こせません。作業は[Issue](https://github.com/sa-kei728/camera-fault-lab/issues)で進めます。最初の区切りはIssue #1〜#3で、ここで続けるかどうかを決めます。
 
 このプロジェクトはGenICamへの準拠を名乗るものではなく、EMVAとは無関係です。規格書とGenTL.hは、このリポジトリに入れません。
 
@@ -21,23 +21,32 @@
 
 ### 前提条件
 
-- 予定: 64ビットのLinuxかWindows 11。カメラは要りません。汎用の開発ツールは [docs/ja/tools.md](docs/ja/tools.md) を参照してください。
+- 64ビットのLinuxかWindows、Python、CMake、C++のコンパイラ。カメラは要りません。詳しくは [docs/ja/development.md](docs/ja/development.md) にあります。汎用の開発ツールは [docs/ja/tools.md](docs/ja/tools.md) を参照してください。
 
 ### セットアップ
 
-動かせるものは、まだありません。
+```sh
+python3 scripts/build.py
+```
+
+アプリがGenTLプロデューサーとして読み込む `camera_fault_lab.cti` ができます。最初のビルドで、GenICamの公式のパッケージから `GenTL.h` を取ります。
 
 ## 開発
 
 ```sh
+python3 scripts/test.py
 python3 scripts/check_docs.py
 ```
+
+試験にはパッケージが要ります。[ビルドと試験](docs/ja/development.md)を見てください。
 
 コーディングエージェントへの指示は [AGENTS.md](AGENTS.md)(英語)にあります。
 
 ## ドキュメント
 
 - [要求仕様](docs/requirements.md)
+- [ビルドと試験](docs/ja/development.md)
+- [カメラとGenTLの関数](docs/ja/interfaces/camera.md)
 - [開発ツール](docs/ja/tools.md)
 - [エージェントハーネス](docs/ja/harness.md)
 - [開発と保守のルール](docs/ja/rules.md)

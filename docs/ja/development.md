@@ -1,0 +1,57 @@
+# ビルドと試験
+
+[English](../development.md)
+
+手元のPCでもCIでも、同じコマンドを使います。Windowsでは、`python3` の代わりに `py` と書きます。
+
+## 前提条件
+
+- 64ビットのLinuxかWindows。
+- Python 3.12以降。
+- CMake 3.25以降と、C++17のコンパイラ。Ubuntuでは `cmake` と `g++` のパッケージです。Windowsでは、Visual Studioの「C++によるデスクトップ開発」に両方が入っています。
+
+## ビルド
+
+```sh
+python3 scripts/build.py
+```
+
+結果は `build/linux/camera_fault_lab.cti` か `build/windows/Release/camera_fault_lab.cti` です。
+
+最初のビルドで、EMVAのサイトにある[GenICamのパッケージ](https://www.emva.org/standards-technology/genicam/genicam-downloads/)から `GenTL.h` を取り、ハッシュを確かめます。要求は1回、12KBだけで、次からのビルドでは送りません。サイトに断られたら、少なくとも翌日まで待つか、自分でパッケージから取り出して `build/gentl/GenTL.h` に置いてください。このファイルは、決してコミットしません。
+
+## 試験
+
+Harvesterを使う試験には、パッケージが要ります。最初に1回だけ、専用の環境に入れます。
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.txt
+```
+
+その環境のPythonで、すべての試験を動かします。
+
+```sh
+.venv/bin/python scripts/test.py
+```
+
+Windowsでは、パスが `.venv\Scripts\python.exe` になります。
+
+## コードの検査
+
+Linuxで、ビルドの後に動かします。
+
+```sh
+.venv/bin/python -m pip install -r requirements-lint.txt
+.venv/bin/python scripts/lint.py
+```
+
+`python3 scripts/check_files.py` は、GenICamのものがリポジトリに入っていないことを確かめます。パッケージは要りません。
+
+## エディタ
+
+Visual Studio Codeでフォルダーを開くと、推奨の拡張機能が案内されます。`GenTL.h` を見つけられるように、先に1回ビルドしてください。
+
+## Windows 11のスマート アプリ コントロール
+
+スマート アプリ コントロールは、署名のないファイルを止めます。自分でビルドした `.cti` ファイルと試験も対象です (エラー4551)。ビルドはできますが、試験は始まりません。代わりにWSL2を使ってください。
