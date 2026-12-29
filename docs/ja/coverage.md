@@ -37,7 +37,7 @@
 | ID | 要求 | 試験と記録 |
 | --- | --- | --- |
 | FLT-01 | 4種類の失敗が、指定した番号で起きる | `check_repeated_runs`、`check_fetch`、`test_failures_and_their_log`、`test_an_incomplete_image`、`test_a_stall_begins_with_the_wait`、`test_a_disconnect_comes_at_each_start` |
-| FLT-02 | 失敗を指定しなければ、起きない | `test_a_thousand_images` |
+| FLT-02 | 失敗を指定しなければ、起きない | `check_no_failures` が、`samples/normal.yaml` とHarvesterで1,000枚を受け取る。`check_recorder_without_failures`、`test_a_thousand_images` |
 | FLT-03 | 切断の後も、開き直せる | `check_opening_again`、`test_a_disconnect_and_opening_again` |
 | FLT-04 | ログに、失敗を1行1件のJSONで残す | `check_repeated_runs`、`test_failures_and_their_log`、`test_lines_of_the_log`、`test_the_log_is_a_file`、`test_the_log_goes_on_after_the_library_closes` |
 | FLT-05 | `start` で、失敗を起こす撮影の回を選べる | `check_repeated_runs`、`check_opening_again`、`test_a_disconnect_and_opening_again`、`test_each_start_can_have_its_own_failure` |

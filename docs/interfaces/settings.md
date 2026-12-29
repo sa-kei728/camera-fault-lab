@@ -20,6 +20,10 @@ $env:CAMERA_FAULT_CONFIG = "samples\drop.yaml"
 
 The camera reads the file at each `GCInitLib`, so a change counts from the next call. Without the variable, or when it is empty, the camera has the values "at first" below and no failures.
 
+### Without failures
+
+[samples/normal.yaml](../../samples/normal.yaml) causes no failures. Test the application with it first: it has to get every image, and to report nothing. Then use a file with failures, such as [samples/drop.yaml](../../samples/drop.yaml). So you see both that the application notices a failure, and that it does not report one that did not happen.
+
 ## Example
 
 ```yaml

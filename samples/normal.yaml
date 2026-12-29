@@ -1,0 +1,4 @@
+# Causes no failures: each image arrives, complete and in order.
+# See docs/interfaces/settings.md.
+pace: wait
+faults: []

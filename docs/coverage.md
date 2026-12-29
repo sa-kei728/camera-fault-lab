@@ -37,7 +37,7 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
 | FLT-01 | The four kinds happen at the chosen numbers | `check_repeated_runs`, `check_fetch`, `test_failures_and_their_log`, `test_an_incomplete_image`, `test_a_stall_begins_with_the_wait`, `test_a_disconnect_comes_at_each_start` |
-| FLT-02 | Without failures in the settings, none happens | `test_a_thousand_images` |
+| FLT-02 | Without failures in the settings, none happens | `check_no_failures` gets 1,000 images with `samples/normal.yaml` and Harvester; `check_recorder_without_failures`, `test_a_thousand_images` |
 | FLT-03 | After a disconnect, the camera can be opened again | `check_opening_again`, `test_a_disconnect_and_opening_again` |
 | FLT-04 | The log has one line of JSON for each failure | `check_repeated_runs`, `test_failures_and_their_log`, `test_lines_of_the_log`, `test_the_log_is_a_file`, `test_the_log_goes_on_after_the_library_closes` |
 | FLT-05 | `start` chooses the acquisition that fails | `check_repeated_runs`, `check_opening_again`, `test_a_disconnect_and_opening_again`, `test_each_start_can_have_its_own_failure` |
