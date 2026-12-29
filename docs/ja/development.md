@@ -52,6 +52,16 @@ Linuxで、ビルドの後に動かします。
 
 `python3 scripts/check_files.py` は、GenICamのものがリポジトリに入っていないことを確かめます。パッケージは要りません。
 
+## 配布物
+
+ビルドの後に動かします。
+
+```sh
+python3 scripts/package.py
+```
+
+配布用のzipファイルを `build/package/` に作ります。中身は、`.cti` ファイル、設定ファイルの見本、ライセンス表示です。ライセンス表示には、yaml-cppと `GenTL.h` のものも入ります。`GenTL.h` そのものは入りません。
+
 ## エディタ
 
 Visual Studio Codeでフォルダーを開くと、推奨の拡張機能が案内されます。`GenTL.h` を見つけられるように、先に1回ビルドしてください。

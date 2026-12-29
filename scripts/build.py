@@ -51,6 +51,16 @@ def find_cmake() -> str:
     return cmake
 
 
+def producer_path() -> Path:
+    """Return the path of the built .cti file."""
+    # Visual Studio puts each configuration into a folder of its own.
+    for folder in (BUILD_DIR, BUILD_DIR / CONFIGURATION):
+        path = folder / "camera_fault_lab.cti"
+        if path.exists():
+            return path
+    sys.exit("The .cti file is missing. Run scripts/build.py first.")
+
+
 def main() -> None:
     get_genicam_files.main()
     get_yaml_cpp.main()
