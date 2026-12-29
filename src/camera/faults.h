@@ -11,6 +11,7 @@ namespace fault_lab {
 enum class FaultKind : std::uint8_t {
   kDrop,        // the image is made, but never arrives
   kIncomplete,  // only the first part of the image arrives
+  kStall,       // for some time, the camera makes no images
 };
 
 struct Fault {
@@ -18,6 +19,7 @@ struct Fault {
   FaultKind kind = FaultKind::kDrop;
   double filled = 0;             // only for kIncomplete: 0 or more, less than 1
   std::uint64_t only_start = 0;  // 0: at each start of the acquisition
+  std::uint64_t stall_ms = 0;    // only for kStall: more than 0
 };
 
 // The failure of this image after this start of the acquisition, or nullptr.

@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 #include "camera/camera.h"
@@ -79,7 +80,10 @@ struct Stream {
   std::uint64_t start_ns = 0;     // on the clock of the producer
   std::uint64_t last_number = 0;  // of the images that the camera made
   std::uint64_t delivered = 0;
-  std::uint64_t underruns = 0;  // images that found no buffer
+  std::uint64_t underruns = 0;      // images that found no buffer
+  std::uint64_t stalled_image = 0;  // the last one that a stall held back
+  std::uint64_t stalled_ns = 0;     // all stalls together
+  std::uint64_t stall_end_ns = 0;   // on the clock; only for Pace::kWait
 
   bool event_registered = false;
   std::uint64_t events_fired = 0;
@@ -142,12 +146,13 @@ class Producer {
   // same result, because an application sees images only through a function.
   void catch_up();
 
-  // The time until catch_up() has something to do, at most the given one.
-  std::chrono::nanoseconds until_next_image(
-      std::chrono::nanoseconds longest) const;
+  // The time until the camera makes an image or a stall begins, or nothing when
+  // only a call of a function can lead to one.
+  std::optional<std::chrono::nanoseconds> until_next_image() const;
 
-  // The number of images that EventGetData could return without waiting.
-  std::size_t images_ready() const;
+  // The number of images that EventGetData could return without waiting. Who
+  // asks for it waits for an image, so with Pace::kWait a stall begins here.
+  std::size_t images_ready();
 
   // Hands over the oldest image. Only when images_ready() is not 0.
   Buffer& deliver();
@@ -158,7 +163,10 @@ class Producer {
   bool is_due(std::uint64_t number) const;
   const Fault* next_fault() const;
   bool drops_next() const;
+  bool stalls_next() const;
   void drop_image();
+  void begin_stall();
+  std::size_t images_until_stall() const;
   void make_image();
 };
 

@@ -142,10 +142,14 @@ void Producer::restart() {
   stream.last_number = 0;
   stream.delivered = 0;
   stream.underruns = 0;
+  stream.stalled_image = 0;
+  stream.stalled_ns = 0;
+  stream.stall_end_ns = 0;
 }
 
 bool Producer::is_due(std::uint64_t number) const {
-  return clock() - stream.start_ns >= camera->time_of(number);
+  return clock() - stream.start_ns >=
+         camera->time_of(number) + stream.stalled_ns;
 }
 
 const Fault* Producer::next_fault() const {
@@ -157,10 +161,26 @@ bool Producer::drops_next() const {
   return fault != nullptr && fault->kind == FaultKind::kDrop;
 }
 
+bool Producer::stalls_next() const {
+  const Fault* const fault = next_fault();
+  return fault != nullptr && fault->kind == FaultKind::kStall &&
+         stream.stalled_image != fault->image;
+}
+
 // It takes no buffer, so only its number shows that it was there.
 void Producer::drop_image() {
   log.add(log_line(*next_fault(), starts));
   ++stream.last_number;
+}
+
+// The image comes later, with the same number.
+void Producer::begin_stall() {
+  const Fault& fault = *next_fault();
+  const std::uint64_t length_ns = fault.stall_ms * 1'000'000;
+  log.add(log_line(fault, starts));
+  stream.stalled_image = fault.image;
+  stream.stalled_ns += length_ns;
+  stream.stall_end_ns = clock() + length_ns;
 }
 
 void Producer::catch_up() {
@@ -170,6 +190,8 @@ void Producer::catch_up() {
   while (wants_images() && is_due(stream.last_number + 1)) {
     if (drops_next()) {
       drop_image();
+    } else if (stalls_next()) {
+      begin_stall();
     } else if (stream.queue.empty()) {
       ++stream.last_number;
       ++stream.underruns;
@@ -179,24 +201,55 @@ void Producer::catch_up() {
   }
 }
 
-std::chrono::nanoseconds Producer::until_next_image(
-    std::chrono::nanoseconds longest) const {
-  if (settings.pace != Pace::kRealtime || !wants_images()) {
-    return longest;
+std::optional<std::chrono::nanoseconds> Producer::until_next_image() const {
+  if (!wants_images()) {
+    return std::nullopt;
   }
-  const std::uint64_t due =
-      stream.start_ns + camera->time_of(stream.last_number + 1);
   const std::uint64_t now = clock();
-  return std::min(longest, std::chrono::nanoseconds(due > now ? due - now : 0));
+  if (settings.pace == Pace::kWait) {
+    if (stream.queue.empty()) {
+      return std::nullopt;
+    }
+    const std::uint64_t end = stream.stall_end_ns;
+    return std::chrono::nanoseconds(end > now ? end - now : 0);
+  }
+  const std::uint64_t due = stream.start_ns + stream.stalled_ns +
+                            camera->time_of(stream.last_number + 1);
+  return std::chrono::nanoseconds(due > now ? due - now : 0);
 }
 
-std::size_t Producer::images_ready() const {
-  std::size_t ready = stream.output.size();
-  if (settings.pace == Pace::kWait && wants_images()) {
-    ready += static_cast<std::size_t>(
-        std::min<std::uint64_t>(stream.queue.size(), stream.images_left));
+std::size_t Producer::images_ready() {
+  if (settings.pace != Pace::kWait || !wants_images()) {
+    return stream.output.size();
   }
-  return ready;
+  while (drops_next()) {
+    drop_image();
+  }
+  if (stalls_next()) {
+    begin_stall();
+  }
+  return stream.output.size() + images_until_stall();
+}
+
+// With Pace::kWait: the images that the application gets by only asking.
+std::size_t Producer::images_until_stall() const {
+  if (clock() < stream.stall_end_ns) {
+    return 0;
+  }
+  const auto most = static_cast<std::size_t>(
+      std::min<std::uint64_t>(stream.queue.size(), stream.images_left));
+  std::size_t images = 0;
+  for (std::uint64_t number = stream.last_number + 1; images < most; ++number) {
+    const Fault* const fault = find_fault(settings.faults, starts, number);
+    const bool stalls = fault != nullptr && fault->kind == FaultKind::kStall;
+    if (stalls && number != stream.stalled_image) {
+      break;
+    }
+    if (fault == nullptr || fault->kind != FaultKind::kDrop) {
+      ++images;
+    }
+  }
+  return images;
 }
 
 void Producer::make_image() {
@@ -219,7 +272,7 @@ void Producer::make_image() {
   next.frame_id = stream.last_number;
   // The time when the image was due, and not when this function ran: a camera
   // does not get slower because the computer does.
-  next.timestamp_ns = camera->time_of(stream.last_number);
+  next.timestamp_ns = camera->time_of(stream.last_number) + stream.stalled_ns;
   stream.output.push_back(&next);
   ++stream.events_fired;
   if (stream.images_left != GENTL_INFINITE) {
@@ -229,9 +282,6 @@ void Producer::make_image() {
 
 Buffer& Producer::deliver() {
   if (stream.output.empty()) {
-    while (drops_next()) {
-      drop_image();
-    }
     make_image();
   }
   Buffer& oldest = *stream.output.front();
