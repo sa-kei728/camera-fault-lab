@@ -40,6 +40,33 @@ python3 scripts/build.py
 
 アプリがGenTLプロデューサーとして読み込む `camera_fault_lab.cti` ができます。最初のビルドで、GenICamの公式のパッケージから、`GenTL.h` と、試験に使うスキーマを取ります。[yaml-cpp](https://github.com/jbeder/yaml-cpp)のソースも、公式のリリースから取ります。
 
+### 失敗を起こす
+
+[Harvester](https://github.com/genicam/harvesters)を、専用の環境に入れます。
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.txt
+```
+
+30枚の録画を、先に失敗なしで、次に失敗ありで動かします。
+
+```sh
+CAMERA_FAULT_CONFIG=samples/normal.yaml .venv/bin/python samples/recorder_after.py build/linux/camera_fault_lab.cti build/video.y4m
+CAMERA_FAULT_CONFIG=samples/drop.yaml .venv/bin/python samples/recorder_after.py build/linux/camera_fault_lab.cti build/video.y4m
+```
+
+1つ目は成功と報告します。2つ目は、10番の画像が届いていないと報告します。
+
+```text
+成功: 30枚を保存しました。
+失敗: 番号 10 の画像が届いていません。
+```
+
+`samples/recorder_before.py` は番号を見ないので、どちらでも成功と報告します。自分のアプリを試すときは、`CAMERA_FAULT_CONFIG` に[自分の設定ファイル](docs/ja/interfaces/settings.md)を指定し、アプリに `.cti` ファイルを読み込ませてください。
+
+WindowsのPowerShellでは、コマンドの前の行に `$env:CAMERA_FAULT_CONFIG = "samples/drop.yaml"` と書きます。Pythonは `.venv\Scripts\python.exe`、カメラは `build/windows/Release/camera_fault_lab.cti` です。Windows 11のスマート アプリ コントロールが、このファイルを止めることがあります。[ビルドと試験](docs/ja/development.md#windows-11のスマート-アプリ-コントロール)を見てください。
+
 ## 開発
 
 ```sh

@@ -12,18 +12,8 @@ import build
 TEST_DIR = build.ROOT / "tests"
 
 
-def producer_path() -> Path:
-    """Return the path of the built .cti file."""
-    # Visual Studio puts each configuration into a folder of its own.
-    for folder in (build.BUILD_DIR, build.BUILD_DIR / build.CONFIGURATION):
-        path = folder / "camera_fault_lab.cti"
-        if path.exists():
-            return path
-    sys.exit("The .cti file is missing. Run scripts/build.py first.")
-
-
 def main() -> None:
-    producer = producer_path()
+    producer = build.producer_path()
     ctest = str(Path(build.find_cmake()).with_name("ctest"))
     commands = [
         [
@@ -42,6 +32,7 @@ def main() -> None:
         [sys.executable, str(TEST_DIR / "test_features.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_schema.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_recorders.py"), str(producer)],
+        [sys.executable, str(TEST_DIR / "test_package.py"), str(producer)],
         [sys.executable, str(TEST_DIR / "test_interfaces.py")],
         [sys.executable, str(TEST_DIR / "test_coverage.py")],
         [sys.executable, str(TEST_DIR / "test_check_files.py")],

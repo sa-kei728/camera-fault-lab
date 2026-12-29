@@ -40,6 +40,33 @@ python3 scripts/build.py
 
 This makes `camera_fault_lab.cti`, which an application loads as a GenTL producer. The first build gets `GenTL.h`, and a schema for the tests, from the official GenICam package, and the source of [yaml-cpp](https://github.com/jbeder/yaml-cpp) from its release.
 
+### Cause a failure
+
+Install [Harvester](https://github.com/genicam/harvesters) into an environment of its own:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-test.txt
+```
+
+Record 30 images without failures first, and then with a failure:
+
+```sh
+CAMERA_FAULT_CONFIG=samples/normal.yaml .venv/bin/python samples/recorder_after.py build/linux/camera_fault_lab.cti build/video.y4m
+CAMERA_FAULT_CONFIG=samples/drop.yaml .venv/bin/python samples/recorder_after.py build/linux/camera_fault_lab.cti build/video.y4m
+```
+
+The first command reports a success. The second one says that image 10 is missing:
+
+```text
+成功: 30枚を保存しました。
+失敗: 番号 10 の画像が届いていません。
+```
+
+`samples/recorder_before.py` does not look at the numbers, and reports a success both times. To test your own application, set `CAMERA_FAULT_CONFIG` to [your settings file](docs/interfaces/settings.md), and let the application load the `.cti` file.
+
+In PowerShell on Windows, write `$env:CAMERA_FAULT_CONFIG = "samples/drop.yaml"` on a line of its own before the command. The Python is `.venv\Scripts\python.exe`, and the camera is `build/windows/Release/camera_fault_lab.cti`. Smart App Control of Windows 11 can block the file: [Build and test](docs/development.md#smart-app-control-of-windows-11).
+
 ## Development
 
 ```sh

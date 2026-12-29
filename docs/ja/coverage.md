@@ -62,4 +62,4 @@
 | QLT-05 | 未対応のGenTL関数は、エラーを返す | `test_missing_functions` が、すべて呼ぶ |
 | PUB-01 | 規格書と `GenTL.h` をリポジトリに入れない | CIの `scripts/check_files.py`。この検査そのものは、`test_check_files.py` が試す |
 | PUB-02 | READMEで準拠を名乗らず、EMVAと無関係であることを書く | [README](../../README.ja.md)の概要に書いた。公開の前に、もう一度読む |
-| PUB-03 | 配布物に、yaml-cppのライセンス表示を入れる | 未完: [Issue 11](https://github.com/sa-kei728/camera-fault-lab/issues/11)で入れる |
+| PUB-03 | 配布物に、yaml-cppのライセンス表示を入れる | `test_package.py` が、`scripts/package.py` の作るzipファイルの中身を調べる |

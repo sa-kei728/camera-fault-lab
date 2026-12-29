@@ -62,4 +62,4 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | QLT-05 | A GenTL function that is missing returns an error | `test_missing_functions` calls all of them |
 | PUB-01 | The standards and `GenTL.h` are not in the repository | `scripts/check_files.py` in the CI, and `test_check_files.py` tests that check |
 | PUB-02 | The README claims no conformance and no connection with the EMVA | The [README](../README.md) says so in its overview. It is read again before the release |
-| PUB-03 | What is delivered has the license of yaml-cpp | Open: [issue 11](https://github.com/sa-kei728/camera-fault-lab/issues/11) |
+| PUB-03 | What is delivered has the license of yaml-cpp | `test_package.py` looks into the zip file that `scripts/package.py` makes |

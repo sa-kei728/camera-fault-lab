@@ -52,6 +52,16 @@ On Linux, after a build:
 
 `python3 scripts/check_files.py` checks that nothing of GenICam is in the repository. It needs no packages.
 
+## Package
+
+After a build:
+
+```sh
+python3 scripts/package.py
+```
+
+This writes a zip file for others into `build/package/`. It has the `.cti` file, the samples of the settings file, and the licenses, also those of yaml-cpp and `GenTL.h`. `GenTL.h` itself is not in it.
+
 ## Editor
 
 Visual Studio Code offers the recommended extensions when it opens the folder. Build once first, so that it finds `GenTL.h`.
