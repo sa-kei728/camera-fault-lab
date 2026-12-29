@@ -36,7 +36,13 @@ struct Buffer {
 
 // A handle is the address of one of these, or of a Buffer. An application may
 // pass anything, so a handle is only compared, and never followed.
-enum class Module { kSystem, kInterface, kDevice, kRemoteDevice, kStream };
+enum class Module : std::uint8_t {
+  kSystem,
+  kInterface,
+  kDevice,
+  kRemoteDevice,
+  kStream,
+};
 
 struct Stream {
   bool open = false;

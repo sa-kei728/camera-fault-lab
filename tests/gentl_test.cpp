@@ -2,6 +2,7 @@
 #include <GenTL.h>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -15,7 +16,7 @@ using namespace GenTL;
 
 namespace {
 
-constexpr std::size_t kImageBytes = 320 * 240;
+constexpr std::size_t kImageBytes = std::size_t{320} * 240;
 constexpr auto kAcquisitionStartAddress =
     static_cast<std::uint64_t>(fault_lab::Register::kAcquisitionStart);
 constexpr auto kParamsLockedAddress =

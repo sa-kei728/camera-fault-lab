@@ -2,6 +2,7 @@
 #include <GenTL.h>
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "gentl/call.h"

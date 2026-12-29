@@ -65,7 +65,9 @@ Access Camera::read(std::uint64_t address, void* out, std::size_t size) const {
 
 Access Camera::write(std::uint64_t address, const void* data,
                      std::size_t size) {
-  if (size != kRegisterBytes) {
+  // The range comes first: Register is too small for every address.
+  if (size != kRegisterBytes || !is_inside(address, size, kFirstRegister,
+                                           kRegisterCount * kRegisterBytes)) {
     return Access::kInvalidAddress;
   }
   switch (static_cast<Register>(address)) {

@@ -10,7 +10,7 @@ namespace fault_lab {
 constexpr std::size_t kRegisterBytes = 4;
 constexpr std::uint64_t kFirstRegister = 0x1000;
 
-enum class Register : std::uint64_t {
+enum class Register : std::uint16_t {
   kWidth = kFirstRegister,
   kHeight = kWidth + kRegisterBytes,
   kPixelFormat = kHeight + kRegisterBytes,

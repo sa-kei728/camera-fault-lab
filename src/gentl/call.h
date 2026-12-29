@@ -71,7 +71,13 @@ GenTL::GC_ERROR locked(Body&& body) noexcept {
 GenTL::GC_ERROR not_implemented(const char* function) noexcept;
 
 // Throws when an application passes NULL for something that it has to pass.
-void require(const void* pointer, const char* name);
+template <typename T>
+void require(const T* pointer, const char* name) {
+  if (pointer == nullptr) {
+    throw Failure(GenTL::GC_ERR_INVALID_PARAMETER,
+                  std::string(name) + " is NULL");
+  }
+}
 
 // Throws when a list of one entry has no entry with this index.
 void require_only_index(std::uint32_t index);

@@ -14,17 +14,13 @@ import urllib.request
 import zlib
 from pathlib import Path
 
-PACKAGE_URL = (
-    "https://www.emva.org/wp-content/uploads/GenICam_Package_2026.07.zip"
-)
+PACKAGE_URL = "https://www.emva.org/wp-content/uploads/GenICam_Package_2026.07.zip"
 # The bytes of the package from the local file header of GenTL/GenTL.h on.
 FIRST_BYTE = 11716476
 LAST_BYTE = 11728610
 SHA256 = "5b656a413f4cdc347e80494b87f94b09ac925e391a9022edb7f028d996e35e4e"
 
-HEADER_PATH = (
-    Path(__file__).resolve().parent.parent / "build" / "gentl" / "GenTL.h"
-)
+HEADER_PATH = Path(__file__).resolve().parent.parent / "build" / "gentl" / "GenTL.h"
 TIMEOUT_SECONDS = 60
 HTTP_PARTIAL_CONTENT = 206
 
@@ -59,9 +55,7 @@ def extract(part: bytes) -> bytes:
     """Return the file that the local file header at the start describes."""
     if not part.startswith(LOCAL_HEADER_MAGIC):
         raise ValueError("the package has another layout than expected")
-    name_length, extra_length = struct.unpack_from(
-        "<HH", part, NAME_LENGTHS_OFFSET
-    )
+    name_length, extra_length = struct.unpack_from("<HH", part, NAME_LENGTHS_OFFSET)
     start = LOCAL_HEADER_BYTES + name_length + extra_length
     return zlib.decompressobj(-zlib.MAX_WBITS).decompress(part[start:])
 

@@ -28,7 +28,8 @@ struct ToBytes {
     return {GenTL::INFO_DATATYPE_BOOL8, &value, sizeof value};
   }
   Bytes operator()(void* const& value) const {
-    return {GenTL::INFO_DATATYPE_PTR, &value, sizeof value};
+    return {GenTL::INFO_DATATYPE_PTR, static_cast<const void*>(&value),
+            sizeof value};
   }
   Bytes operator()(const Size& size) const {
     return {GenTL::INFO_DATATYPE_SIZET, &size.value, sizeof size.value};
@@ -56,10 +57,13 @@ LastError& last_error() {
 }
 
 GenTL::GC_ERROR remember(GenTL::GC_ERROR code, const char* text) noexcept {
+  LastError& error = last_error();
+  error.code = code;
   try {
-    last_error() = {code, text};
+    error.text = text;
   } catch (const std::exception&) {
-    // Without memory for the text, the code alone still reaches the caller.
+    // Without memory for the text, GCGetLastError still returns the code.
+    error.text.clear();
   }
   return code;
 }
@@ -69,13 +73,6 @@ GenTL::GC_ERROR not_implemented(const char* function) noexcept {
     throw Failure(GenTL::GC_ERR_NOT_IMPLEMENTED,
                   std::string(function) + " is not implemented");
   });
-}
-
-void require(const void* pointer, const char* name) {
-  if (pointer == nullptr) {
-    throw Failure(GenTL::GC_ERR_INVALID_PARAMETER,
-                  std::string(name) + " is NULL");
-  }
 }
 
 void require_only_index(std::uint32_t index) {

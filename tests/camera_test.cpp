@@ -1,6 +1,7 @@
 // Tests the camera without GenTL.
 #include "camera/camera.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -23,8 +24,11 @@ std::uint64_t address(Register target) {
 std::uint32_t read(const Camera& camera, Register source) {
   std::uint8_t bytes[kRegisterBytes] = {};
   CHECK(camera.read(address(source), bytes, sizeof bytes) == Access::kOk);
-  return bytes[0] | bytes[1] << 8 | bytes[2] << 16 |
-         static_cast<std::uint32_t>(bytes[3]) << 24;
+  std::uint32_t value = 0;
+  for (std::size_t i = 0; i < kRegisterBytes; ++i) {
+    value |= static_cast<std::uint32_t>(bytes[i]) << (8 * i);
+  }
+  return value;
 }
 
 Access write(Camera& camera, Register target, std::uint8_t value) {
@@ -66,6 +70,9 @@ void test_addresses_outside() {
         Access::kInvalidAddress);
   CHECK(write(camera, Register::kEnd, 1) == Access::kInvalidAddress);
   CHECK(camera.write(last, bytes, 1) == Access::kInvalidAddress);
+  // The low bits are those of a register, so a cut address would reach it.
+  const std::uint64_t far = (std::uint64_t{1} << 16) + last;
+  CHECK(camera.write(far, bytes, kRegisterBytes) == Access::kInvalidAddress);
 }
 
 void test_description() {

@@ -24,7 +24,7 @@ constexpr const char* kPortName = "Device";
 constexpr std::uint64_t kDescriptionAddress = 0x10000;
 constexpr const char* kDescriptionFileName = "camera_fault_lab.xml";
 
-enum class Access { kOk, kInvalidAddress, kNotWritable };
+enum class Access : std::uint8_t { kOk, kInvalidAddress, kNotWritable };
 
 class Camera {
  public:
