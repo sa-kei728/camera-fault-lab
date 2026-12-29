@@ -139,8 +139,8 @@ When several changes are open at the same time and each one adds to the end of t
 
 Long functions, missing types, and values that are written twice come in with single changes that each look fine. A rule without a check does not stop them, so let the CI check what a tool can check.
 
-- **Complexity:** a function has a complexity of 10 or less. Use the check of the linter, such as `C901` of Ruff or `complexity` of ESLint. Tools count in different ways, so say in the rule which one decides. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception, with the reason next to it.
-- **Types:** new functions have types for their parameters and for what they return, and a type checker runs in the CI. Say whether the tests are exempt.
+- **Complexity:** a function has a complexity of 10 or less. Use the check of the linter, such as `C901` of Ruff or `complexity` of ESLint. Tools count in different ways, so say in the rule which one decides. In this project, it is `C901` of Ruff for Python, and `readability-function-cognitive-complexity` of clang-tidy for C++. Do not cut up a function that reads well from top to bottom only to lower the number: keep it as an exception, with the reason next to it.
+- **Types:** new functions have types for their parameters and for what they return, and a type checker runs in the CI. Say whether the tests are exempt. In this project, mypy checks `scripts/`, and `tests/` and `samples/` are exempt, because Harvester has no types.
 - **Style:** use the formatter and the rules of the language or the framework, and no settings of your own without a reason.
 - **One place for each value:** within one language, write a limit, a default, or a format once. When two languages need it, add a test that fails when only one of them changes.
 - **Editor:** keep the settings and the recommended extensions of the editor in the repository, so that completion and "Go to definition" work after the project is opened. Say what has to be built first.
@@ -159,7 +159,7 @@ An interface is what a program or a person outside the repository relies on, and
 
 When a project already has interfaces, list in this section where each one is described now, and make an issue for bringing them together. Until then, that list says what to change.
 
-In this project, nothing is built yet. `docs/requirements.md` describes the interfaces that v0.1 will have: the settings file, the environment variable that names it, the log of the failures, and the features of the camera. Describe each one in `docs/interfaces/` in the change that builds it.
+In this project, [camera.md](interfaces/camera.md) describes the features of the camera and its GenTL functions. `docs/requirements.md` describes the other interfaces that v0.1 will have: the settings file, the environment variable that names it, and the log of the failures. Describe each one in `docs/interfaces/` in the change that builds it.
 
 ### Load on other sites
 
@@ -173,7 +173,7 @@ A service that is made for programs, such as the API of GitHub or a registry of 
 - **Stop when the site refuses.** After an answer of 429 or 403, send that site nothing more in this run, and wait at least until the next day or as long as the site says. Do not try with another tool, address, or name of the program.
 - **Not in tests.** Tests use small samples and never connect to a site.
 
-When the project has code that gets data from other sites, keep the pause and the stop in one place of the code, and name that place here. A script outside of it has to keep the same rules by itself.
+When the project has code that gets data from other sites, keep the pause and the stop in one place of the code, and name that place here. In this project, it is `scripts/get_gentl_header.py`, which sends at most one request in a run and does not try again. A script outside of it has to keep the same rules by itself.
 
 ### Projects of other people
 

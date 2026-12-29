@@ -1,0 +1,62 @@
+# scripts/build.py calls this. It also gets GenTL.h first.
+cmake_minimum_required(VERSION 3.25)
+
+# No DLL of Visual C++ is needed next to the .cti file.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+project(camera_fault_lab VERSION 0.1.0 LANGUAGES CXX)
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+  message(FATAL_ERROR "Only 64 bits are supported.")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(GENTL_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/build/gentl"
+  CACHE PATH "The folder of GenTL.h")
+
+find_package(Threads REQUIRED)
+
+if(MSVC)
+  add_compile_options(/W4 /WX /utf-8)
+else()
+  add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# The camera. It must not see GenTL, so that it can be tested without it.
+add_library(camera STATIC src/camera/camera.cpp src/camera/description.cpp)
+target_include_directories(camera PUBLIC src)
+
+add_library(gentl OBJECT
+  src/gentl/call.cpp
+  src/gentl/device.cpp
+  src/gentl/event.cpp
+  src/gentl/library.cpp
+  src/gentl/module_description.cpp
+  src/gentl/not_implemented.cpp
+  src/gentl/port.cpp
+  src/gentl/producer.cpp
+  src/gentl/stream.cpp)
+target_compile_definitions(gentl PUBLIC GCTLIDLL)
+target_include_directories(gentl SYSTEM PUBLIC "${GENTL_INCLUDE_DIR}")
+target_link_libraries(gentl PUBLIC camera Threads::Threads)
+
+add_library(camera_fault_lab MODULE)
+target_link_libraries(camera_fault_lab PRIVATE gentl)
+set_target_properties(camera_fault_lab PROPERTIES PREFIX "" SUFFIX ".cti")
+
+enable_testing()
+
+add_executable(camera_test tests/camera_test.cpp)
+target_link_libraries(camera_test PRIVATE camera)
+add_test(NAME camera COMMAND camera_test)
+
+add_executable(gentl_test tests/gentl_test.cpp)
+target_link_libraries(gentl_test PRIVATE gentl)
+add_test(NAME gentl COMMAND gentl_test)

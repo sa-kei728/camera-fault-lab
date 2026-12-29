@@ -10,11 +10,13 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Add one entry for each package manager of the project, for example:
-  # - package-ecosystem: npm # or pip, cargo, gomod, ...
-  #   directory: /
-  #   schedule:
-  #     interval: monthly
-  #   groups:
-  #     npm:
-  #       patterns: ["*"]
+  # requirements-test.txt and requirements-lint.txt
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+
+  # Add one entry for each other package manager of the project.

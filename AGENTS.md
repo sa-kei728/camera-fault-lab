@@ -4,7 +4,7 @@
 
 ## Project
 
-camera-fault-lab is a virtual camera for testing how camera applications handle errors. It is a GenTL producer (a `.cti` file) that causes four kinds of failures (drop, incomplete, stall, disconnect) at the image numbers in a settings file, the same way every time. There is no code yet: start from `docs/requirements.md`, which the user has agreed to, and from issue #1. After issue #3, the user decides whether to go on, so do not start issue #4 before that.
+camera-fault-lab is a virtual camera for testing how camera applications handle errors. It is a GenTL producer (a `.cti` file) that causes four kinds of failures (drop, incomplete, stall, disconnect) at the image numbers in a settings file, the same way every time. `docs/requirements.md` says what to build, and the user has agreed to it. `src/camera/` is the camera, and `src/gentl/` connects it to GenTL. After issue #3, the user decides whether to go on, so do not start issue #4 before that.
 
 Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
 
@@ -12,9 +12,13 @@ Never commit the GenICam standards, `GenTL.h`, or the description XML of other c
 
 ## Commands
 
-<!-- Add setup, build, test, and lint when they exist. -->
-
+- Build: `python3 scripts/build.py`
+- Test: `.venv/bin/python scripts/test.py`
+- Lint, on Linux after a build: `.venv/bin/python scripts/lint.py`
 - Check documents: `python3 scripts/check_docs.py`
+- Check that nothing of GenICam is here: `python3 scripts/check_files.py`
+
+[docs/development.md](docs/development.md) says what to install. On a PC with Smart App Control, build and test in WSL2.
 
 ## Working rules
 

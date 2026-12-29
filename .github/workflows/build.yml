@@ -1,0 +1,87 @@
+# Builds the virtual camera, tests it, and checks the code, with the same commands as on a PC.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # Only this job asks the site of the GenICam package, and only when the cache has no GenTL.h.
+  header:
+    name: GenTL.h
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/gentl
+          key: gentl-${{ hashFiles('scripts/get_gentl_header.py') }}
+          enableCrossOsArchive: true
+      - run: python3 scripts/get_gentl_header.py
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: header
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/gentl
+          key: gentl-${{ hashFiles('scripts/get_gentl_header.py') }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: python -m pip install -r requirements-test.txt
+      - run: python scripts/build.py
+      - run: python scripts/test.py
+
+  lint:
+    name: Lint
+    needs: header
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-lint.txt
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/gentl
+          key: gentl-${{ hashFiles('scripts/get_gentl_header.py') }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - run: python -m pip install -r requirements-lint.txt
+      - run: python scripts/build.py
+      - run: python scripts/lint.py

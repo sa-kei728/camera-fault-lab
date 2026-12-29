@@ -1,0 +1,21 @@
+# Settings of the tools that scripts/lint.py runs.
+
+[tool.ruff]
+target-version = "py312"
+src = ["scripts"]
+# These files come from the template, which has its own style.
+extend-exclude = ["scripts/check_docs.py", "scripts/setup_github.py"]
+
+[tool.ruff.lint]
+extend-select = ["C901", "I"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "scripts"
+# Tests and samples are exempt, because Harvester and GenICam have no types.
+files = ["scripts"]
+exclude = ["check_docs\\.py$", "setup_github\\.py$"]

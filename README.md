@@ -13,7 +13,7 @@ A real camera rarely fails at the moment you want, so the error handling of a ca
 - **stall:** no image arrives for a set time.
 - **disconnect:** the camera stops answering.
 
-**Status:** the requirements of the first version (v0.1) are settled, and there is no code yet. The work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues). After issues #1 to #3, we decide whether to go on.
+**Status:** the requirements of the first version (v0.1) are settled, and the first step works: one virtual camera that sends a fixed image. It does not cause failures yet. The work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues). After issues #1 to #3, we decide whether to go on.
 
 This project does not claim to conform to GenICam, and has no connection with the EMVA. The standards and `GenTL.h` are not in this repository, and must not be added to it.
 
@@ -21,23 +21,32 @@ This project does not claim to conform to GenICam, and has no connection with th
 
 ### Prerequisites
 
-- Planned: 64-bit Linux or Windows 11. No camera is needed. For general development tools, see [docs/tools.md](docs/tools.md).
+- 64-bit Linux or Windows, Python, CMake, and a C++ compiler. No camera is needed. [docs/development.md](docs/development.md) has the details. For general development tools, see [docs/tools.md](docs/tools.md).
 
 ### Setup
 
-There is nothing to run yet.
+```sh
+python3 scripts/build.py
+```
+
+This makes `camera_fault_lab.cti`, which an application loads as a GenTL producer. The first build gets `GenTL.h` from the official GenICam package.
 
 ## Development
 
 ```sh
+python3 scripts/test.py
 python3 scripts/check_docs.py
 ```
+
+The tests need some packages: [Build and test](docs/development.md).
 
 Instructions for coding agents are in [AGENTS.md](AGENTS.md).
 
 ## Documentation
 
 - [Requirements](docs/requirements.md) (Japanese only)
+- [Build and test](docs/development.md)
+- [The camera and its GenTL functions](docs/interfaces/camera.md)
 - [Development tools](docs/tools.md)
 - [Agent harness](docs/harness.md)
 - [Rules of development and maintenance](docs/rules.md)

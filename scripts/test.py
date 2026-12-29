@@ -1,0 +1,50 @@
+"""Run all tests of what scripts/build.py built.
+
+The Python that runs this needs the packages in requirements-test.txt.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import build
+
+TEST_DIR = build.ROOT / "tests"
+
+
+def producer_path() -> Path:
+    """Return the path of the built .cti file."""
+    # Visual Studio puts each configuration into a folder of its own.
+    for folder in (build.BUILD_DIR, build.BUILD_DIR / build.CONFIGURATION):
+        path = folder / "camera_fault_lab.cti"
+        if path.exists():
+            return path
+    sys.exit("The .cti file is missing. Run scripts/build.py first.")
+
+
+def main() -> None:
+    producer = producer_path()
+    ctest = str(Path(build.find_cmake()).with_name("ctest"))
+    commands = [
+        [
+            ctest,
+            "--test-dir",
+            str(build.BUILD_DIR),
+            "--build-config",
+            build.CONFIGURATION,
+            "--output-on-failure",
+            "--no-tests=error",
+        ],
+        [sys.executable, str(TEST_DIR / "test_harvester.py"), str(producer)],
+        [sys.executable, str(TEST_DIR / "test_interfaces.py")],
+        [sys.executable, str(TEST_DIR / "test_check_files.py")],
+    ]
+    # Run all of them, so that one failure does not hide another.
+    codes = [subprocess.run(command, check=False).returncode for command in commands]
+    if any(codes):
+        sys.exit("A test failed.")
+    print("All tests passed.")
+
+
+if __name__ == "__main__":
+    main()

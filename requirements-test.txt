@@ -1,0 +1,4 @@
+# What scripts/test.py needs. Harvester takes the camera as an application does.
+genicam==1.6.0
+harvesters==1.4.3
+numpy==2.6.0

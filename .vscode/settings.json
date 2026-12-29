@@ -1,0 +1,13 @@
+{
+  "C_Cpp.default.cppStandard": "c++17",
+  "C_Cpp.default.defines": ["GCTLIDLL"],
+  "C_Cpp.default.includePath": [
+    "${workspaceFolder}/src",
+    "${workspaceFolder}/tests",
+    "${workspaceFolder}/build/gentl"
+  ],
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  },
+  "python.analysis.extraPaths": ["scripts"]
+}
