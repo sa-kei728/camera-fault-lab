@@ -1105,6 +1105,92 @@ void test_a_disconnect_ends_a_wait() {
   CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
 }
 
+// Everything that an application can see of an image: the number, the time,
+// what is missing, and a checksum of all pixels.
+std::string describe(const Session& session, BUFFER_HANDLE buffer) {
+  const auto* const pixels = static_cast<const std::uint8_t*>(
+      session.about<void*>(buffer, BUFFER_INFO_BASE));
+  std::uint64_t checksum = 14'695'981'039'346'656'037U;  // FNV-1a
+  for (std::size_t i = 0; i < kImageBytes; ++i) {
+    checksum = (checksum ^ pixels[i]) * 1'099'511'628'211U;
+  }
+  std::string text = std::to_string(session.number_in(buffer));
+  for (const std::uint64_t value : {time_in(session, buffer),
+                                    std::uint64_t{session.about<bool8_t>(
+                                        buffer, BUFFER_INFO_IS_INCOMPLETE)},
+                                    std::uint64_t{session.about<std::size_t>(
+                                        buffer, BUFFER_INFO_SIZE_FILLED)},
+                                    checksum}) {
+    text += ' ' + std::to_string(value);
+  }
+  return text + '\n';
+}
+
+struct Application {
+  int buffers;
+  std::chrono::milliseconds work;  // with each image
+};
+
+// The answers to an application that asks this many times for an image.
+std::string answers_to(const Session& session, const Application& application,
+                       int count) {
+  session.add_buffers(application.buffers);
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  std::string answers;
+  for (int i = 0; i < count; ++i) {
+    EVENT_NEW_BUFFER_DATA data = {};
+    std::size_t size = sizeof data;
+    const GC_ERROR result = EventGetData(session.event, &data, &size, 0);
+    if (result == GC_ERR_TIMEOUT) {
+      answers += "timeout\n";
+      // As long as it takes, so that the number of timeouts is always one.
+      CHECK(EventGetData(session.event, &data, &size, GENTL_INFINITE) ==
+            GC_ERR_SUCCESS);
+    } else if (result != GC_ERR_SUCCESS) {
+      return answers + "error " + std::to_string(result) + '\n';
+    }
+    answers += describe(session, data.BufferHandle);
+    std::this_thread::sleep_for(application.work);
+    CHECK(DSQueueBuffer(session.stream, data.BufferHandle) == GC_ERR_SUCCESS);
+  }
+  return answers;
+}
+
+// Two acquisitions with all four failures, and then the log.
+std::string record_of(const Application& application) {
+  const With settings({Pace::kWait,
+                       {{3, FaultKind::kDrop},
+                        {5, FaultKind::kIncomplete, 0.5, 0},
+                        {8, FaultKind::kStall, 0, 0, 100},
+                        {12, FaultKind::kDisconnect, 0, 1}}});
+  const std::filesystem::path path = "gentl_test.jsonl";
+  CHECK(Producer::instance().log.open(path));
+  Session session;
+  std::string record = answers_to(session, application, 20);
+  CHECK(DevClose(session.device) == GC_ERR_SUCCESS);
+  session.open_camera();
+  record += answers_to(session, application, 20);
+  record += content(path);
+  Producer::instance().log.close();
+  CHECK(std::filesystem::remove(path));
+  return record;
+}
+
+// The requirement QLT-01.
+void test_ten_runs_are_the_same() {
+  const std::string first = record_of({4, std::chrono::milliseconds(0)});
+  // 10 images, a timeout, and an error, then 20 images and a timeout, and 7
+  // lines of the log. Without this, 10 empty records would be the same, too.
+  CHECK(std::count(first.begin(), first.end(), '\n') == 12 + 21 + 7);
+  for (int run = 2; run <= 10; ++run) {
+    CHECK(record_of({4, std::chrono::milliseconds(0)}) == first);
+  }
+  // How fast the application is, and how many buffers it has, change nothing.
+  CHECK(record_of({1, std::chrono::milliseconds(0)}) == first);
+  CHECK(record_of({4, std::chrono::milliseconds(20)}) == first);
+}
+
 }  // namespace
 
 int main() {
@@ -1143,4 +1229,5 @@ int main() {
   test_a_disconnect_comes_at_each_start();
   test_realtime_delivers_the_images_before_a_disconnect();
   test_a_disconnect_ends_a_wait();
+  test_ten_runs_are_the_same();
 }
