@@ -58,7 +58,9 @@ def notices() -> str:
             "",
             gentl_notice(),
             "",
-            "The conditions of that license, from GenICam_License.pdf, version 1.0:",
+            "GenICam_License.pdf, version 1.0, has these conditions for the runtime",
+            "version of the reference implementation. They are here because the",
+            "package of GenTL.h names none of its own:",
             "",
             conditions,
         ]
