@@ -28,6 +28,13 @@ struct FloatRange {
   }
 };
 
+// A part of a whole, but never all of it.
+struct FractionRange {
+  constexpr bool contains(double value) const {
+    return value >= 0 && value < 1;
+  }
+};
+
 // The value of an enumeration, and the name that applications see.
 struct Choice {
   const char* name;
@@ -53,6 +60,10 @@ constexpr IntegerRange kHeightRange = {64, 4096, 2};
 constexpr IntegerRange kParamsLockedRange = {0, 1, 1};
 constexpr FloatRange kExposureTimeRange = {1, 1'000'000};  // microseconds
 constexpr FloatRange kFrameRateRange = {1, 1000};          // Hz
+
+// Of the failures.
+constexpr FractionRange kFilledRange = {};
+constexpr IntegerRange kStallRange = {1, 600'000, 1};  // milliseconds
 
 constexpr std::uint32_t kPixelFormatMono8 = 0x01080001;
 constexpr std::uint32_t kAcquisitionModeContinuous = 0;

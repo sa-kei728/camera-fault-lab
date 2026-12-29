@@ -2,6 +2,9 @@
 // module.
 #include <GenTL.h>
 
+#include <filesystem>
+#include <iostream>
+
 #include "gentl/call.h"
 #include "gentl/producer.h"
 
@@ -56,6 +59,22 @@ void require_interface_id(const char* id) {
   }
 }
 
+// Reads the settings and begins the log. An application may hide the text of an
+// error: with Harvester, there is only no camera. So it is on the standard
+// error, too.
+void begin(Producer& producer) {
+  try {
+    producer.settings = producer.load_settings();
+    const std::filesystem::path& log = producer.settings.log;
+    if (!log.empty() && !producer.log.open(log)) {
+      throw SettingsError(log.u8string() + ": cannot write the log");
+    }
+  } catch (const SettingsError& error) {
+    std::cerr << kSystemId << ": " << error.what() << std::endl;
+    throw;
+  }
+}
+
 }  // namespace
 
 // This one works before GCInitLib.
@@ -84,6 +103,7 @@ GC_ERROR GC_CALLTYPE GenTL::GCInitLib() {
     if (producer.initialized) {
       throw Failure(GC_ERR_RESOURCE_IN_USE, "GCInitLib was called before");
     }
+    begin(producer);
     producer.initialized = true;
   });
 }
@@ -91,6 +111,7 @@ GC_ERROR GC_CALLTYPE GenTL::GCInitLib() {
 GC_ERROR GC_CALLTYPE GenTL::GCCloseLib() {
   return locked([](Producer& producer, auto&) {
     producer.close_system();
+    producer.log.close();
     producer.initialized = false;
   });
 }

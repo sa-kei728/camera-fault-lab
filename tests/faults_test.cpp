@@ -94,12 +94,19 @@ void test_the_log_is_a_file() {
   CHECK(content(path) == "first\n");
   log.add("second");
   CHECK(content(path) == "first\nsecond\n");
-  // Nothing of an earlier run stays.
-  CHECK(log.open(path));
-  CHECK(content(path).empty());
   log.close();
   log.add("after the end, nothing happens");
+  CHECK(content(path) == "first\nsecond\n");
+  // An application may close the library and go on with it.
+  CHECK(log.open(path));
+  log.add("third");
+  log.close();
+  CHECK(content(path) == "first\nsecond\nthird\n");
+  // Nothing of an earlier run stays.
+  FaultLog next_run;
+  CHECK(next_run.open(path));
   CHECK(content(path).empty());
+  next_run.close();
   CHECK(std::filesystem::remove(path));
 
   CHECK(!log.open(std::filesystem::u8path("no such folder/log.jsonl")));

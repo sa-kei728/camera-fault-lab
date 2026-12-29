@@ -7,7 +7,11 @@ namespace fault_lab {
 bool FaultLog::open(const std::filesystem::path& path) {
   close();
   // In binary, so that the lines end in the same way on every system.
-  file_.open(path, std::ios::binary | std::ios::trunc);
+  file_.open(path, std::ios::binary |
+                       (path == path_ ? std::ios::app : std::ios::trunc));
+  if (file_.is_open()) {
+    path_ = path;
+  }
   return file_.is_open();
 }
 

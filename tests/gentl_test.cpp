@@ -181,19 +181,23 @@ struct Session {
   }
 };
 
-// Other settings than those of the library, until the end of a test.
+// What most tests need: no failures, and no images that nobody asked for.
+Settings quiet_settings() { return {Pace::kWait}; }
+
+// Other settings than these, until the end of a test.
 class With {
  public:
   explicit With(Settings settings, std::uint64_t (*clock)() = nullptr) {
-    Producer::instance().settings = std::move(settings);
+    Producer::instance().load_settings = [settings = std::move(settings)] {
+      return settings;
+    };
     Producer::instance().starts = 0;
     if (clock != nullptr) {
       Producer::instance().clock = clock;
     }
   }
   ~With() {
-    Producer::instance().log.close();
-    Producer::instance().settings = Settings{};
+    Producer::instance().load_settings = quiet_settings;
     Producer::instance().clock = fault_lab::steady_ns;
   }
   With(const With&) = delete;
@@ -440,6 +444,7 @@ void test_closing_the_stream_ends_the_acquisition() {
 }
 
 void test_one_image_is_dropped() {
+  const With settings({Pace::kWait, {{10, FaultKind::kDrop}}});
   const Session session;
   BUFFER_HANDLE buffer = nullptr;
   CHECK(DSAllocAndAnnounceBuffer(session.stream, kImageBytes, nullptr,
@@ -1194,6 +1199,7 @@ void test_ten_runs_are_the_same() {
 }  // namespace
 
 int main() {
+  Producer::instance().load_settings = quiet_settings;
   test_before_init();
   test_last_error();
   test_second_open_is_refused();

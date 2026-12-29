@@ -51,7 +51,12 @@ Access accept_only(std::uint32_t choice, std::uint32_t value) {
 
 }  // namespace
 
-Camera::Camera() : description_(make_description()) {}
+Camera::Camera(const CameraSettings& settings)
+    : description_(make_description()),
+      frame_rate_(settings.frame_rate),
+      width_(settings.width),
+      height_(settings.height),
+      test_pattern_(settings.test_pattern) {}
 
 Access Camera::read(std::uint64_t address, void* out, std::size_t size) const {
   if (is_inside(address, size, kDescriptionAddress, description_.size())) {
