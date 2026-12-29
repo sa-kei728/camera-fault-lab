@@ -173,7 +173,7 @@ A service that is made for programs, such as the API of GitHub or a registry of 
 - **Stop when the site refuses.** After an answer of 429 or 403, send that site nothing more in this run, and wait at least until the next day or as long as the site says. Do not try with another tool, address, or name of the program.
 - **Not in tests.** Tests use small samples and never connect to a site.
 
-When the project has code that gets data from other sites, keep the pause and the stop in one place of the code, and name that place here. In this project, it is `scripts/get_gentl_header.py`, which sends at most one request in a run and does not try again. A script outside of it has to keep the same rules by itself.
+When the project has code that gets data from other sites, keep the pause and the stop in one place of the code, and name that place here. In this project, it is `scripts/get_genicam_files.py`, which sends at most two requests in a run and does not try again. A script outside of it has to keep the same rules by itself.
 
 ### Projects of other people
 

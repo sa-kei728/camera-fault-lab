@@ -34,7 +34,7 @@ Info stream_info(const Producer& producer, STREAM_INFO_CMD command) {
     case STREAM_INFO_NUM_AWAIT_DELIVERY:
       return Size{producer.images_ready()};
     case STREAM_INFO_PAYLOAD_SIZE:
-      return Size{kPayloadSize};
+      return Size{producer.camera->payload_size()};
     case STREAM_INFO_IS_GRABBING:
       return bool8_t{stream.running};
     case STREAM_INFO_DEFINES_PAYLOADSIZE:
@@ -65,12 +65,12 @@ Info image_info(const Buffer& buffer, BUFFER_INFO_CMD command) {
       return buffer.frame_id;
     case BUFFER_INFO_SIZE_FILLED:
     case BUFFER_INFO_DATA_SIZE:
-      return Size{kPayloadSize};
+      return Size{buffer.image_bytes};
     case BUFFER_INFO_WIDTH:
-      return Size{kWidth};
+      return Size{buffer.width};
     case BUFFER_INFO_HEIGHT:
     case BUFFER_INFO_DELIVERED_IMAGEHEIGHT:
-      return Size{kHeight};
+      return Size{buffer.height};
     case BUFFER_INFO_XOFFSET:
     case BUFFER_INFO_YOFFSET:
     case BUFFER_INFO_XPADDING:
@@ -117,19 +117,19 @@ Info buffer_info(const Buffer& buffer, BUFFER_INFO_CMD command) {
   }
 }
 
-void require_room(const Buffer& buffer) {
-  if (buffer.size < kPayloadSize) {
+void require_room(const Producer& producer, const Buffer& buffer) {
+  if (buffer.size < producer.camera->payload_size()) {
     throw Failure(GC_ERR_BUFFER_TOO_SMALL, "an image does not fit in a buffer");
   }
 }
 
-BUFFER_HANDLE announce(Stream& stream, std::unique_ptr<Buffer> buffer) {
+BUFFER_HANDLE announce(Producer& producer, std::unique_ptr<Buffer> buffer) {
   // While images arrive, nothing else looks at the size any more.
-  if (stream.running) {
-    require_room(*buffer);
+  if (producer.stream.running) {
+    require_room(producer, *buffer);
   }
   void* const handle = buffer.get();
-  stream.buffers.emplace(handle, std::move(buffer));
+  producer.stream.buffers.emplace(handle, std::move(buffer));
   return handle;
 }
 
@@ -178,7 +178,7 @@ GC_ERROR GC_CALLTYPE GenTL::DSAnnounceBuffer(DS_HANDLE stream, void* memory,
     buffer->base = static_cast<std::uint8_t*>(memory);
     buffer->size = size;
     buffer->user_pointer = user_pointer;
-    *handle = announce(producer.stream, std::move(buffer));
+    *handle = announce(producer, std::move(buffer));
   });
 }
 
@@ -194,7 +194,7 @@ GC_ERROR GC_CALLTYPE GenTL::DSAllocAndAnnounceBuffer(DS_HANDLE stream,
     buffer->base = buffer->own_memory.data();
     buffer->size = size;
     buffer->user_pointer = user_pointer;
-    *handle = announce(producer.stream, std::move(buffer));
+    *handle = announce(producer, std::move(buffer));
   });
 }
 
@@ -264,9 +264,10 @@ GC_ERROR GC_CALLTYPE GenTL::DSStartAcquisition(DS_HANDLE stream,
       throw Failure(GC_ERR_RESOURCE_IN_USE, "the acquisition is running");
     }
     for (const auto& entry : state.buffers) {
-      require_room(*entry.second);
+      require_room(producer, *entry.second);
     }
     state.running = true;
+    producer.camera->set_streaming(true);
     state.images_left = image_count;
     state.last_number = 0;
     state.delivered = 0;
@@ -282,6 +283,7 @@ GC_ERROR GC_CALLTYPE GenTL::DSStopAcquisition(DS_HANDLE stream,
       throw Failure(GC_ERR_RESOURCE_IN_USE, "the acquisition is not running");
     }
     producer.stream.running = false;
+    producer.camera->set_streaming(false);
   });
 }
 

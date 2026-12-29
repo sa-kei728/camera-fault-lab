@@ -6,12 +6,10 @@
 #include <cstdint>
 #include <string>
 
-namespace fault_lab {
+#include "camera/limits.h"
+#include "camera/registers.h"
 
-constexpr std::uint32_t kWidth = 320;
-constexpr std::uint32_t kHeight = 240;
-constexpr std::uint32_t kPayloadSize = kWidth * kHeight;  // Mono8: a byte each
-constexpr std::uint32_t kPixelFormatMono8 = 0x01080001;
+namespace fault_lab {
 
 // The one failure so far: this image is made, but never arrives. It is fixed
 // here until there is a settings file.
@@ -29,7 +27,13 @@ constexpr const char* kPortName = "Device";
 constexpr std::uint64_t kDescriptionAddress = 0x10000;
 constexpr const char* kDescriptionFileName = "camera_fault_lab.xml";
 
-enum class Access : std::uint8_t { kOk, kInvalidAddress, kNotWritable };
+enum class Access : std::uint8_t {
+  kOk,
+  kInvalidAddress,
+  kNotWritable,
+  kInvalidValue,
+  kLocked,  // the feature cannot change during an acquisition
+};
 
 class Camera {
  public:
@@ -43,15 +47,33 @@ class Camera {
   // True between the commands AcquisitionStart and AcquisitionStop.
   bool acquiring() const { return acquiring_; }
 
-  // Writes kPayloadSize bytes: a gradient that moves by one pixel per image.
-  static void render(std::uint64_t number, std::uint8_t* out);
+  // Tells the camera that somebody has prepared buffers for images of the
+  // present size. Until this ends, the size stays as it is.
+  void set_streaming(bool streaming) { streaming_ = streaming; }
+
+  std::uint32_t width() const { return width_; }
+  std::uint32_t height() const { return height_; }
+  // The bytes of an image. Mono8 has one for each pixel.
+  std::uint32_t payload_size() const { return width_ * height_; }
+
+  // Writes payload_size() bytes: a gradient that moves by one pixel per image.
+  void render(std::uint64_t number, std::uint8_t* out) const;
 
   const std::string& description() const { return description_; }
 
  private:
+  Access write_float(Register target, double value);
+  Access write_integer(Register target, std::uint32_t value);
+  bool is_locked(Register target) const;
+
   std::string description_;
+  double exposure_time_ = 10'000;
+  double frame_rate_ = 30;
+  std::uint32_t width_ = 640;
+  std::uint32_t height_ = 480;
   std::uint32_t params_locked_ = 0;
   bool acquiring_ = false;
+  bool streaming_ = false;
 };
 
 }  // namespace fault_lab

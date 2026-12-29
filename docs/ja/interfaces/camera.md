@@ -10,18 +10,30 @@
 
 ## 機能
 
-レジスタはすべて、符号なし、4バイト、リトルエンディアンです。
+名前と型は、SFNCに合わせています。
 
 | 名前 | 型 | 読み書き | 値 |
 | --- | --- | --- | --- |
-| `Width` | 整数 | 読み取り | 320 |
-| `Height` | 整数 | 読み取り | 240 |
-| `PixelFormat` | 列挙 | 読み取り | `Mono8` |
-| `PayloadSize` | 整数 | 読み取り | 76800 (バイト) |
-| `AcquisitionMode` | 列挙 | 読み取り | `Continuous` |
+| `DeviceVendorName` | 文字列 | 読み取り | `CameraFaultLab` |
+| `DeviceModelName` | 文字列 | 読み取り | `FaultLabCamera` |
+| `DeviceSerialNumber` | 文字列 | 読み取り | `0` |
+| `Width` | 整数 | 読み書き (停止中) | 64〜4096、8刻み。最初は640 |
+| `Height` | 整数 | 読み書き (停止中) | 64〜4096、2刻み。最初は480 |
+| `PixelFormat` | 列挙 | 読み書き (停止中) | `Mono8` だけ |
+| `TestPattern` | 列挙 | 読み書き (停止中) | `GreyHorizontalRampMoving` だけ |
+| `AcquisitionMode` | 列挙 | 読み書き (停止中) | `Continuous` だけ |
 | `AcquisitionStart` | コマンド | 1を書く | |
 | `AcquisitionStop` | コマンド | 1を書く | |
-| `TLParamsLocked` | 整数 | 読み書き | 最初は0 |
+| `AcquisitionFrameRate` | 小数 | 読み書き (停止中) | 1〜1000 Hz。最初は30。まだ画像には影響しない |
+| `ExposureTime` | 小数 | 読み書き | 1〜1000000 µs。最初は10000。値を持つだけで、画像には影響しない |
+| `PayloadSize` | 整数 | 読み取り | 1枚のバイト数。幅×高さ |
+| `TLParamsLocked` | 整数 | 読み書き | 0か1。最初は0 |
+
+「停止中」の機能は、次のどれかの間は変えられません: `AcquisitionStart` から `AcquisitionStop` まで、`DSStartAcquisition` から `DSStopAcquisition` まで、`TLParamsLocked` が1の間。
+
+範囲と刻みは、説明XMLが伝え、カメラも確かめます。カメラのポートへ直接書いても、範囲の外の値は入りません。
+
+レジスタは、整数が符号なしの4バイト、小数が8バイトのIEEE 754で、どちらもリトルエンディアンです。1回の書き込みは、ちょうど1つのレジスタにします。
 
 ## 画像
 
@@ -41,6 +53,8 @@
 - 登録したバッファが `PayloadSize` より小さいと、`DSStartAcquisition` が `GC_ERR_BUFFER_TOO_SMALL` を返します。
 - `EventGetData` は、時間内に画像が来ないと `GC_ERR_TIMEOUT`、`EventKill` の後は `GC_ERR_ABORT` を返します。
 - 登録できるイベントは、新しいバッファの知らせだけです。ほかは `GC_ERR_NOT_IMPLEMENTED` を返します。
+- 範囲の外の値や、刻みに合わない値を書くと、`GC_ERR_INVALID_VALUE` を返します。
+- 撮影中に変えられない機能に撮影中に書くと、`GC_ERR_ACCESS_DENIED` を返します。
 - カメラのポート以外に書き込むと、`GC_ERR_ACCESS_DENIED` を返します。
 
 次の関数は、`GC_ERR_NOT_IMPLEMENTED` を返します。

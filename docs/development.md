@@ -18,7 +18,7 @@ python3 scripts/build.py
 
 The result is `build/linux/camera_fault_lab.cti`, or `build/windows/Release/camera_fault_lab.cti`.
 
-The first build gets `GenTL.h` from the [GenICam package](https://www.emva.org/standards-technology/genicam/genicam-downloads/) on the site of the EMVA, and checks its hash. It is one request for 12 KB, and later builds do not send it again. If the site refuses, wait at least until the next day, or take the file from the package yourself and put it at `build/gentl/GenTL.h`. Never commit this file.
+The first build gets `GenTL.h`, and the schema that a test checks the description XML with, from the [GenICam package](https://www.emva.org/standards-technology/genicam/genicam-downloads/) on the site of the EMVA, and checks their hashes. These are two requests for 19 KB together, and later builds do not send them again. If the site refuses, wait at least until the next day, or take the files from the package yourself: `build/gentl/GenTL.h` and `build/gentl/GenApiSchema_Version_1_1.xsd`. Never commit them.
 
 ## Test
 
@@ -36,6 +36,8 @@ Then run all tests with the Python of that environment:
 ```
 
 On Windows, the path is `.venv\Scripts\python.exe`.
+
+The test of the description XML needs PowerShell, because .NET has a validator for schemas. Windows and WSL2 have it. Without it, that test says that it checked nothing, and the CI checks it.
 
 ## Check the code
 

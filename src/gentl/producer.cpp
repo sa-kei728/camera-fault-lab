@@ -107,6 +107,9 @@ void Producer::close_device() {
 void Producer::close_stream() {
   unregister_event();
   stream = Stream{};
+  if (camera != nullptr) {
+    camera->set_streaming(false);
+  }
 }
 
 void Producer::unregister_event() {
@@ -131,9 +134,12 @@ Buffer& Producer::deliver() {
     // It takes no buffer, so only its number shows that it was there.
     ++stream.last_number;
   }
-  Camera::render(stream.last_number, next.base);
+  camera->render(stream.last_number, next.base);
   next.queued = false;
   next.filled = true;
+  next.width = camera->width();
+  next.height = camera->height();
+  next.image_bytes = camera->payload_size();
   next.frame_id = stream.last_number;
   next.timestamp_ns = now_ns();
   ++stream.delivered;

@@ -16,11 +16,11 @@ using namespace GenTL;
 
 namespace {
 
-constexpr std::size_t kImageBytes = std::size_t{320} * 240;
-constexpr auto kAcquisitionStartAddress =
-    static_cast<std::uint64_t>(fault_lab::Register::kAcquisitionStart);
+using fault_lab::Register;
+
+constexpr std::size_t kImageBytes = std::size_t{640} * 480;
 constexpr auto kParamsLockedAddress =
-    static_cast<std::uint64_t>(fault_lab::Register::kParamsLocked);
+    static_cast<std::uint64_t>(Register::kParamsLocked);
 
 template <typename Open>
 std::string first_id(Open&& get_id) {
@@ -91,10 +91,13 @@ struct Session {
                         handle);
   }
 
+  GC_ERROR write(Register target, std::uint32_t value) const {
+    std::size_t size = sizeof value;
+    return GCWritePort(port, static_cast<std::uint64_t>(target), &value, &size);
+  }
+
   GC_ERROR start_camera() const {
-    const std::uint32_t start = 1;
-    std::size_t size = sizeof start;
-    return GCWritePort(port, kAcquisitionStartAddress, &start, &size);
+    return write(Register::kAcquisitionStart, 1);
   }
 
   GC_ERROR wait(std::uint64_t timeout_ms) const {
@@ -283,6 +286,56 @@ void test_images_arrive() {
         GC_ERR_SUCCESS);
 }
 
+void test_size_of_images() {
+  const Session session;
+  CHECK(session.write(Register::kWidth, 63) == GC_ERR_INVALID_VALUE);
+  CHECK(session.write(Register::kWidth, 64) == GC_ERR_SUCCESS);
+  CHECK(session.write(Register::kHeight, 66) == GC_ERR_SUCCESS);
+  constexpr std::size_t kSmallImageBytes = std::size_t{64} * 66;
+  CHECK(kSmallImageBytes == info<std::size_t>([&](auto... out) {
+          return DSGetInfo(session.stream, STREAM_INFO_PAYLOAD_SIZE, out...);
+        }));
+
+  BUFFER_HANDLE buffer = nullptr;
+  CHECK(DSAllocAndAnnounceBuffer(session.stream, kSmallImageBytes, nullptr,
+                                 &buffer) == GC_ERR_SUCCESS);
+  CHECK(DSQueueBuffer(session.stream, buffer) == GC_ERR_SUCCESS);
+  CHECK(DSStartAcquisition(session.stream, ACQ_START_FLAGS_DEFAULT,
+                           GENTL_INFINITE) == GC_ERR_SUCCESS);
+  // The camera has not started, but a larger image would not fit any more.
+  CHECK(session.write(Register::kWidth, 72) == GC_ERR_ACCESS_DENIED);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  CHECK(session.wait(0) == GC_ERR_SUCCESS);
+  CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+  CHECK(session.write(Register::kWidth, 72) == GC_ERR_ACCESS_DENIED);
+  CHECK(DSStopAcquisition(session.stream, ACQ_STOP_FLAGS_DEFAULT) ==
+        GC_ERR_SUCCESS);
+  CHECK(session.write(Register::kWidth, 72) == GC_ERR_SUCCESS);
+
+  // The image in the buffer is still the small one.
+  const auto image_size = [&](BUFFER_INFO_CMD command) {
+    return info<std::size_t>([&](auto... out) {
+      return DSGetBufferInfo(session.stream, buffer, command, out...);
+    });
+  };
+  CHECK(image_size(BUFFER_INFO_WIDTH) == 64);
+  CHECK(image_size(BUFFER_INFO_HEIGHT) == 66);
+  CHECK(image_size(BUFFER_INFO_SIZE_FILLED) == kSmallImageBytes);
+  CHECK(DSStartAcquisition(session.stream, ACQ_START_FLAGS_DEFAULT,
+                           GENTL_INFINITE) == GC_ERR_BUFFER_TOO_SMALL);
+  // An acquisition that was refused locks nothing.
+  CHECK(session.write(Register::kWidth, 64) == GC_ERR_SUCCESS);
+}
+
+void test_closing_the_stream_ends_the_acquisition() {
+  const Session session;
+  CHECK(DSStartAcquisition(session.stream, ACQ_START_FLAGS_DEFAULT,
+                           GENTL_INFINITE) == GC_ERR_SUCCESS);
+  CHECK(session.write(Register::kWidth, 64) == GC_ERR_ACCESS_DENIED);
+  CHECK(DSClose(session.stream) == GC_ERR_SUCCESS);
+  CHECK(session.write(Register::kWidth, 64) == GC_ERR_SUCCESS);
+}
+
 void test_one_image_is_dropped() {
   const Session session;
   BUFFER_HANDLE buffer = nullptr;
@@ -395,6 +448,8 @@ int main() {
   test_ports();
   test_life_of_a_buffer();
   test_images_arrive();
+  test_size_of_images();
+  test_closing_the_stream_ends_the_acquisition();
   test_one_image_is_dropped();
   test_close_one_by_one();
   test_missing_functions();

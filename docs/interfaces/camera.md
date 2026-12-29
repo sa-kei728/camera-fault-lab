@@ -10,18 +10,30 @@ What an application sees of the virtual camera. [docs/requirements.md](../requir
 
 ## Features
 
-All registers are unsigned, 4 bytes long, and little endian.
+The names and the types follow the SFNC.
 
 | Name | Type | Access | Value |
 | --- | --- | --- | --- |
-| `Width` | integer | read | 320 |
-| `Height` | integer | read | 240 |
-| `PixelFormat` | enumeration | read | `Mono8` |
-| `PayloadSize` | integer | read | 76800 (bytes) |
-| `AcquisitionMode` | enumeration | read | `Continuous` |
+| `DeviceVendorName` | string | read | `CameraFaultLab` |
+| `DeviceModelName` | string | read | `FaultLabCamera` |
+| `DeviceSerialNumber` | string | read | `0` |
+| `Width` | integer | read, write when stopped | 64 to 4096 in steps of 8, 640 at first |
+| `Height` | integer | read, write when stopped | 64 to 4096 in steps of 2, 480 at first |
+| `PixelFormat` | enumeration | read, write when stopped | only `Mono8` |
+| `TestPattern` | enumeration | read, write when stopped | only `GreyHorizontalRampMoving` |
+| `AcquisitionMode` | enumeration | read, write when stopped | only `Continuous` |
 | `AcquisitionStart` | command | write 1 | |
 | `AcquisitionStop` | command | write 1 | |
-| `TLParamsLocked` | integer | read and write | 0 at first |
+| `AcquisitionFrameRate` | float | read, write when stopped | 1 to 1000 Hz, 30 at first. It has no effect on the images yet |
+| `ExposureTime` | float | read and write | 1 to 1000000 µs, 10000 at first. The camera only keeps the value, and the images stay the same |
+| `PayloadSize` | integer | read | bytes of one image: width × height |
+| `TLParamsLocked` | integer | read and write | 0 or 1, 0 at first |
+
+"When stopped" means that the feature cannot change from `AcquisitionStart` to `AcquisitionStop`, from `DSStartAcquisition` to `DSStopAcquisition`, and while `TLParamsLocked` is 1.
+
+The description XML tells the limits and the steps, and the camera checks them too. So a value outside of them is refused also when it is written directly to the port of the camera.
+
+The registers are little endian. An integer is unsigned and 4 bytes long, and a float is an IEEE 754 number of 8 bytes. Each write has to cover exactly one register.
 
 ## Images
 
@@ -41,6 +53,8 @@ The functions return the error codes of GenTL. These are the choices of this cam
 - `DSStartAcquisition` returns `GC_ERR_BUFFER_TOO_SMALL` when an announced buffer is smaller than `PayloadSize`.
 - `EventGetData` returns `GC_ERR_TIMEOUT` when no image comes in time, and `GC_ERR_ABORT` after `EventKill`.
 - Only the event for new buffers can be registered. All others return `GC_ERR_NOT_IMPLEMENTED`.
+- Writing a value outside of the limits, or between two steps, returns `GC_ERR_INVALID_VALUE`.
+- Writing a feature that cannot change during an acquisition returns `GC_ERR_ACCESS_DENIED` during one.
 - Writing to a port other than that of the camera returns `GC_ERR_ACCESS_DENIED`.
 
 These functions return `GC_ERR_NOT_IMPLEMENTED`:

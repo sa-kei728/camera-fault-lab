@@ -1,9 +1,11 @@
 #include "camera/description.h"
 
 #include <cstdint>
+#include <iomanip>
 #include <sstream>
 
 #include "camera/camera.h"
+#include "camera/limits.h"
 #include "camera/registers.h"
 
 namespace fault_lab {
@@ -22,21 +24,30 @@ const char* const kAfterNames = R"("
     SchemaMajorVersion="1" SchemaMinorVersion="1" SchemaSubMinorVersion="0"
     MajorVersion="0" MinorVersion="1" SubMinorVersion="0"
     ProductGuid="37ED3440-B217-42C6-AE94-4AB83FA94D07"
-    VersionGuid="459BA50D-9116-4BDF-894C-B82133702980">
+    VersionGuid="E44762AE-2A43-49B4-9B5C-65BFE964600D">
   <Category Name="Root" NameSpace="Standard">
+    <pFeature>DeviceControl</pFeature>
     <pFeature>ImageFormatControl</pFeature>
     <pFeature>AcquisitionControl</pFeature>
     <pFeature>TransportLayerControl</pFeature>
+  </Category>
+  <Category Name="DeviceControl" NameSpace="Standard">
+    <pFeature>DeviceVendorName</pFeature>
+    <pFeature>DeviceModelName</pFeature>
+    <pFeature>DeviceSerialNumber</pFeature>
   </Category>
   <Category Name="ImageFormatControl" NameSpace="Standard">
     <pFeature>Width</pFeature>
     <pFeature>Height</pFeature>
     <pFeature>PixelFormat</pFeature>
+    <pFeature>TestPattern</pFeature>
   </Category>
   <Category Name="AcquisitionControl" NameSpace="Standard">
     <pFeature>AcquisitionMode</pFeature>
     <pFeature>AcquisitionStart</pFeature>
     <pFeature>AcquisitionStop</pFeature>
+    <pFeature>AcquisitionFrameRate</pFeature>
+    <pFeature>ExposureTime</pFeature>
   </Category>
   <Category Name="TransportLayerControl" NameSpace="Standard">
     <pFeature>PayloadSize</pFeature>
@@ -45,63 +56,131 @@ const char* const kAfterNames = R"("
 )";
 
 // The feature is <name>, and its register is <name>Reg.
-void add_register(std::ostream& xml, const char* name, Register address,
-                  const char* access) {
-  xml << "  <IntReg Name=\"" << name << "Reg\">\n"
-      << "    <Address>0x" << std::hex << static_cast<std::uint64_t>(address)
-      << std::dec << "</Address>\n"
-      << "    <Length>" << kRegisterBytes << "</Length>\n"
-      << "    <AccessMode>" << access << "</AccessMode>\n"
+struct Feature {
+  const char* name;
+  Register address;
+  const char* access = "RW";
+  const char* visibility = "Beginner";
+};
+
+// The schema fixes the order of the elements in each function below.
+void add_register(std::ostream& xml, const Feature& feature) {
+  const bool is_float = register_bytes(feature.address) == kFloatBytes;
+  const char* const type = is_float ? "FloatReg" : "IntReg";
+  xml << "  <" << type << " Name=\"" << feature.name << "Reg\">\n"
+      << "    <Address>0x" << std::hex
+      << static_cast<std::uint64_t>(feature.address) << std::dec
+      << "</Address>\n"
+      << "    <Length>" << register_bytes(feature.address) << "</Length>\n"
+      << "    <AccessMode>" << feature.access << "</AccessMode>\n"
       << "    <pPort>" << kPortName << "</pPort>\n"
       << "    <Cachable>NoCache</Cachable>\n"
-      << "    <Sign>Unsigned</Sign>\n"
+      << (is_float ? "" : "    <Sign>Unsigned</Sign>\n")
       << "    <Endianess>LittleEndian</Endianess>\n"
-      << "  </IntReg>\n";
+      << "  </" << type << ">\n";
 }
 
-void add_integer(std::ostream& xml, const char* name, Register address,
-                 const char* access) {
-  xml << "  <Integer Name=\"" << name << "\" NameSpace=\"Standard\">\n"
-      << "    <pValue>" << name << "Reg</pValue>\n"
+void begin_feature(std::ostream& xml, const char* type,
+                   const Feature& feature) {
+  xml << "  <" << type << " Name=\"" << feature.name
+      << "\" NameSpace=\"Standard\">\n"
+      << "    <Visibility>" << feature.visibility << "</Visibility>\n";
+  if (is_fixed_while_acquiring(feature.address)) {
+    xml << "    <pIsLocked>TLParamsLocked</pIsLocked>\n";
+  }
+}
+
+void add_value(std::ostream& xml, const Feature& feature) {
+  xml << "    <pValue>" << feature.name << "Reg</pValue>\n";
+}
+
+void add_integer(std::ostream& xml, const Feature& feature,
+                 const IntegerRange& range) {
+  begin_feature(xml, "Integer", feature);
+  add_value(xml, feature);
+  xml << "    <Min>" << range.min << "</Min>\n"
+      << "    <Max>" << range.max << "</Max>\n"
+      << "    <Inc>" << range.step << "</Inc>\n"
       << "  </Integer>\n";
-  add_register(xml, name, address, access);
+  add_register(xml, feature);
+}
+
+void add_size(std::ostream& xml, const Feature& feature) {
+  begin_feature(xml, "Integer", feature);
+  add_value(xml, feature);
+  xml << "    <Unit>B</Unit>\n"
+      << "  </Integer>\n";
+  add_register(xml, feature);
+}
+
+void add_float(std::ostream& xml, const Feature& feature,
+               const FloatRange& range, const char* unit) {
+  begin_feature(xml, "Float", feature);
+  add_value(xml, feature);
+  xml << "    <Min>" << range.min << "</Min>\n"
+      << "    <Max>" << range.max << "</Max>\n"
+      << "    <Unit>" << unit << "</Unit>\n"
+      << "  </Float>\n";
+  add_register(xml, feature);
 }
 
 // An enumeration with one entry, because the camera has only one choice yet.
-void add_enumeration(std::ostream& xml, const char* name, Register address,
+void add_enumeration(std::ostream& xml, const Feature& feature,
                      const char* entry, std::uint32_t value) {
-  xml << "  <Enumeration Name=\"" << name << "\" NameSpace=\"Standard\">\n"
-      << "    <EnumEntry Name=\"" << entry << "\" NameSpace=\"Standard\">\n"
+  begin_feature(xml, "Enumeration", feature);
+  xml << "    <EnumEntry Name=\"" << entry << "\" NameSpace=\"Standard\">\n"
       << "      <Value>" << value << "</Value>\n"
-      << "    </EnumEntry>\n"
-      << "    <pValue>" << name << "Reg</pValue>\n"
-      << "  </Enumeration>\n";
-  add_register(xml, name, address, "RO");
+      << "    </EnumEntry>\n";
+  add_value(xml, feature);
+  xml << "  </Enumeration>\n";
+  add_register(xml, feature);
 }
 
-void add_command(std::ostream& xml, const char* name, Register address) {
-  xml << "  <Command Name=\"" << name << "\" NameSpace=\"Standard\">\n"
-      << "    <pValue>" << name << "Reg</pValue>\n"
-      << "    <CommandValue>1</CommandValue>\n"
+void add_command(std::ostream& xml, const Feature& feature) {
+  begin_feature(xml, "Command", feature);
+  add_value(xml, feature);
+  xml << "    <CommandValue>1</CommandValue>\n"
       << "  </Command>\n";
-  add_register(xml, name, address, "RW");
+  add_register(xml, feature);
+}
+
+// The value never changes, so it stands here and not in a register.
+void add_string(std::ostream& xml, const char* name, const char* visibility,
+                const char* value) {
+  xml << "  <String Name=\"" << name << "\" NameSpace=\"Standard\">\n"
+      << "    <Visibility>" << visibility << "</Visibility>\n"
+      << "    <ImposedAccessMode>RO</ImposedAccessMode>\n"
+      << "    <Value>" << value << "</Value>\n"
+      << "  </String>\n";
 }
 
 }  // namespace
 
 std::string make_description() {
   std::ostringstream xml;
+  xml << std::setprecision(10);  // enough to write each limit in full
   xml << kHead << kModel << "\" VendorName=\"" << kVendor << kAfterNames;
-  add_integer(xml, "Width", Register::kWidth, "RO");
-  add_integer(xml, "Height", Register::kHeight, "RO");
-  add_enumeration(xml, "PixelFormat", Register::kPixelFormat, "Mono8",
+  add_string(xml, "DeviceVendorName", "Beginner", kVendor);
+  add_string(xml, "DeviceModelName", "Beginner", kModel);
+  add_string(xml, "DeviceSerialNumber", "Expert", kSerialNumber);
+  add_integer(xml, {"Width", Register::kWidth}, kWidthRange);
+  add_integer(xml, {"Height", Register::kHeight}, kHeightRange);
+  add_enumeration(xml, {"PixelFormat", Register::kPixelFormat}, "Mono8",
                   kPixelFormatMono8);
-  add_integer(xml, "PayloadSize", Register::kPayloadSize, "RO");
-  add_enumeration(xml, "AcquisitionMode", Register::kAcquisitionMode,
+  add_enumeration(xml, {"TestPattern", Register::kTestPattern},
+                  "GreyHorizontalRampMoving", kTestPatternHorizontalRampMoving);
+  add_enumeration(xml, {"AcquisitionMode", Register::kAcquisitionMode},
                   "Continuous", kAcquisitionModeContinuous);
-  add_command(xml, "AcquisitionStart", Register::kAcquisitionStart);
-  add_command(xml, "AcquisitionStop", Register::kAcquisitionStop);
-  add_integer(xml, "TLParamsLocked", Register::kParamsLocked, "RW");
+  add_command(xml, {"AcquisitionStart", Register::kAcquisitionStart});
+  add_command(xml, {"AcquisitionStop", Register::kAcquisitionStop});
+  add_float(xml, {"AcquisitionFrameRate", Register::kAcquisitionFrameRate},
+            kFrameRateRange, "Hz");
+  add_float(xml, {"ExposureTime", Register::kExposureTime}, kExposureTimeRange,
+            "us");
+  add_size(xml, {"PayloadSize", Register::kPayloadSize, "RO", "Expert"});
+  add_integer(xml,
+              {"TLParamsLocked", Register::kParamsLocked, "RW", "Invisible"},
+              kParamsLockedRange);
   xml << "  <Port Name=\"" << kPortName << "\"/>\n"
       << "</RegisterDescription>\n";
   return xml.str();

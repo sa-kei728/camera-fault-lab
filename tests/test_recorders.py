@@ -11,7 +11,7 @@ from pathlib import Path
 
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 DROPPED = 10
-PIXELS = 320 * 240
+PIXELS = 640 * 480
 FRAME_MARK = b"FRAME\n"
 FRAME_BYTES = len(FRAME_MARK) + PIXELS * 3 // 2
 TIMEOUT_SECONDS = 60

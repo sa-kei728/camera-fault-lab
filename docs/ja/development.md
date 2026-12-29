@@ -18,7 +18,7 @@ python3 scripts/build.py
 
 結果は `build/linux/camera_fault_lab.cti` か `build/windows/Release/camera_fault_lab.cti` です。
 
-最初のビルドで、EMVAのサイトにある[GenICamのパッケージ](https://www.emva.org/standards-technology/genicam/genicam-downloads/)から `GenTL.h` を取り、ハッシュを確かめます。要求は1回、12KBだけで、次からのビルドでは送りません。サイトに断られたら、少なくとも翌日まで待つか、自分でパッケージから取り出して `build/gentl/GenTL.h` に置いてください。このファイルは、決してコミットしません。
+最初のビルドで、EMVAのサイトにある[GenICamのパッケージ](https://www.emva.org/standards-technology/genicam/genicam-downloads/)から `GenTL.h` と、説明XMLの試験に使うスキーマを取り、ハッシュを確かめます。要求は2回、合わせて19KBだけで、次からのビルドでは送りません。サイトに断られたら、少なくとも翌日まで待つか、自分でパッケージから取り出して `build/gentl/GenTL.h` と `build/gentl/GenApiSchema_Version_1_1.xsd` に置いてください。これらのファイルは、決してコミットしません。
 
 ## 試験
 
@@ -36,6 +36,8 @@ python3 -m venv .venv
 ```
 
 Windowsでは、パスが `.venv\Scripts\python.exe` になります。
+
+説明XMLの試験にはPowerShellが要ります。スキーマの検証に、.NETの機能を使うためです。WindowsとWSL2にはPowerShellがあります。ない環境では、この試験は何も確かめなかったと表示し、代わりにCIが確かめます。
 
 ## コードの検査
 
