@@ -74,7 +74,7 @@ void test_first_values() {
   CHECK(read(camera, Register::kWidth) == 640);
   CHECK(read(camera, Register::kHeight) == 480);
   CHECK(read(camera, Register::kPixelFormat) == 0x01080001);
-  CHECK(read(camera, Register::kPayloadSize) == 640 * 480);
+  CHECK(read(camera, Register::kPayloadSize) == std::uint64_t{640} * 480);
   CHECK(read(camera, Register::kParamsLocked) == 0);
   CHECK(read_float(camera, Register::kAcquisitionFrameRate) == 30);
   CHECK(read_float(camera, Register::kExposureTime) == 10'000);
@@ -126,7 +126,7 @@ void test_payload_size() {
   CHECK(write(camera, Register::kPayloadSize, 1) == Access::kNotWritable);
   CHECK(write(camera, Register::kWidth, 4096) == Access::kOk);
   CHECK(write(camera, Register::kHeight, 4096) == Access::kOk);
-  CHECK(read(camera, Register::kPayloadSize) == 4096 * 4096);
+  CHECK(read(camera, Register::kPayloadSize) == std::uint64_t{4096} * 4096);
   CHECK(camera.payload_size() == 4096 * 4096);
 }
 
