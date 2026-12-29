@@ -64,7 +64,8 @@ Info image_info(const Buffer& buffer, BUFFER_INFO_CMD command) {
     case BUFFER_INFO_FRAMEID:
       return buffer.frame_id;
     case BUFFER_INFO_SIZE_FILLED:
-    case BUFFER_INFO_DATA_SIZE:
+      return Size{buffer.filled_bytes};
+    case BUFFER_INFO_DATA_SIZE:  // what should have arrived
       return Size{buffer.image_bytes};
     case BUFFER_INFO_WIDTH:
       return Size{buffer.width};
@@ -106,8 +107,9 @@ Info buffer_info(const Buffer& buffer, BUFFER_INFO_CMD command) {
       return bool8_t{buffer.filled};
     case BUFFER_INFO_IS_QUEUED:
       return bool8_t{buffer.queued};
-    case BUFFER_INFO_IS_ACQUIRING:
     case BUFFER_INFO_IS_INCOMPLETE:
+      return bool8_t{buffer.filled_bytes < buffer.image_bytes};
+    case BUFFER_INFO_IS_ACQUIRING:
     case BUFFER_INFO_DATA_LARGER_THAN_BUFFER:
     case BUFFER_INFO_CONTAINS_CHUNKDATA:
     case BUFFER_INFO_IS_COMPOSITE:
