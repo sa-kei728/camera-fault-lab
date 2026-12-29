@@ -79,7 +79,7 @@ With `wait`, a stall or a disconnect begins when the application has all images 
 
 ## Mistakes
 
-The camera does not start when the file has a mistake: `GCInitLib` returns `GC_ERR_ERROR`. With Harvester there is no exception, only a list without cameras. So the reason is on the standard error output, too, with the file and the line:
+The camera does not start when the file has a mistake: `GCInitLib` returns `GC_ERR_ERROR`. With Harvester there is no exception, only a list without cameras. So the reason is on the standard error output, too, with the file and the line. Only a file that cannot be read has no line:
 
 ```text
 camera-fault-lab: /home/me/settings.yaml:7: unknown name "frames" in a failure
@@ -87,7 +87,7 @@ camera-fault-lab: /home/me/settings.yaml:7: unknown name "frames" in a failure
 
 These are mistakes:
 
-- The file cannot be read, or it is not YAML.
+- The file cannot be read, it is not YAML, or it has a second YAML document.
 - A name is unknown, or it is there twice.
 - A value is missing, has the wrong form, or is outside of its limits.
 - Two failures have the same image number at the same start.
@@ -108,4 +108,4 @@ The log has one line of JSON for each failure that happened, with the names of t
 - There is no time in it. With `wait`, the same settings give the same file.
 - A failure that did not happen is not there. So `incomplete` is missing when its image was lost for want of a buffer.
 - Each line is written at once. It stays when the application crashes.
-- The file begins empty each time an application loads the producer. The folder has to exist.
+- The file begins empty each time an application loads the producer. When the application calls `GCInitLib` again without loading it again, the lines go on in the same file. The folder has to exist.

@@ -39,7 +39,7 @@
 | FLT-01 | 4種類の失敗が、指定した番号で起きる | `test_failures_and_their_log`、`test_an_incomplete_image`、`test_a_stall_begins_with_the_wait`、`test_a_disconnect_comes_at_each_start` |
 | FLT-02 | 失敗を指定しなければ、起きない | `test_a_thousand_images` |
 | FLT-03 | 切断の後も、開き直せる | `test_a_disconnect_and_opening_again` |
-| FLT-04 | ログに、失敗を1行1件のJSONで残す | `test_failures_and_their_log`、`test_lines_of_the_log`、`test_the_log_is_a_file` |
+| FLT-04 | ログに、失敗を1行1件のJSONで残す | `test_failures_and_their_log`、`test_lines_of_the_log`、`test_the_log_is_a_file`、`test_the_log_goes_on_after_the_library_closes` |
 | FLT-05 | `start` で、失敗を起こす撮影の回を選べる | `test_a_disconnect_and_opening_again`、`test_each_start_can_have_its_own_failure` |
 
 ## 設定ファイル
@@ -48,7 +48,7 @@
 | --- | --- | --- |
 | CFG-01 | 環境変数で、設定ファイルを指定する | Harvesterを使う `check_with_settings` と `check_without_settings`、`settings_test` |
 | CFG-02 | 設定の誤りは、エラーにする | `check_mistakes` が、4種類をHarvesterで試す。`settings_test` が、それぞれをさらに細かく試す |
-| CFG-03 | 理由と行番号を、標準エラー出力に書く | `check_mistakes` が、出力の文字列を比べる |
+| CFG-03 | 理由と行番号を、標準エラー出力に書く | `check_mistakes` が、出力の文字列を比べる。`test_a_mistake_in_the_settings` が、`GCGetLastError` でも同じ理由を読む |
 | CFG-04 | パスに、日本語や空白があってもよい | `check_with_settings` と `check_mistakes` が、そのようなフォルダーを使う。WindowsのCIでも試す |
 
 ## 品質と公開

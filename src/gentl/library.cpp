@@ -67,7 +67,8 @@ void begin(Producer& producer) {
     producer.settings = producer.load_settings();
     const std::filesystem::path& log = producer.settings.log;
     if (!log.empty() && !producer.log.open(log)) {
-      throw SettingsError(log.u8string() + ": cannot write the log");
+      throw SettingsError(producer.settings.log_place +
+                          ": cannot write the log " + log.u8string());
     }
   } catch (const SettingsError& error) {
     std::cerr << kSystemId << ": " << error.what() << '\n';

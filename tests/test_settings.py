@@ -105,7 +105,8 @@ def check_mistakes(producer: str, folder: Path) -> None:
     file.write_text("log: missing/a.jsonl\n", encoding="utf-8")
     cameras, errors = cameras_and_errors(producer, file)
     assert cameras == "0", cameras
-    assert f"{folder / 'missing' / 'a.jsonl'}: cannot write the log" in errors, errors
+    log = folder / "missing" / "a.jsonl"
+    assert f"{file}:1: cannot write the log {log}\n" in errors, errors
 
 
 def main() -> None:

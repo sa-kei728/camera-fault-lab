@@ -28,6 +28,7 @@ struct Settings {
   std::vector<Fault> faults{};
   CameraSettings camera{};
   std::filesystem::path log{};  // empty: no log
+  std::string log_place{};      // the file and the line that name the log
 };
 
 // A mistake in the settings. The text says the file, the line, and the reason.

@@ -27,6 +27,7 @@ using fault_lab::Pace;
 using fault_lab::Producer;
 using fault_lab::Register;
 using fault_lab::Settings;
+using fault_lab::SettingsError;
 
 constexpr std::size_t kImageBytes = std::size_t{640} * 480;
 constexpr auto kParamsLockedAddress =
@@ -230,6 +231,23 @@ void test_last_error() {
   CHECK(GCGetLastError(&code, text, &size) == GC_ERR_SUCCESS);
   CHECK(code == GC_ERR_NOT_INITIALIZED);
   CHECK(size == std::strlen(text) + 1);
+}
+
+// The settings are read again each time, so a corrected file is enough.
+void test_a_mistake_in_the_settings() {
+  const With settings({});
+  Producer::instance().load_settings = []() -> Settings {
+    throw SettingsError("s.yaml:2: a reason");
+  };
+  CHECK(GCInitLib() == GC_ERR_ERROR);
+  GC_ERROR code = GC_ERR_SUCCESS;
+  char text[128] = {};
+  std::size_t size = sizeof text;
+  CHECK(GCGetLastError(&code, text, &size) == GC_ERR_SUCCESS);
+  CHECK(code == GC_ERR_ERROR);
+  CHECK(std::string(text) == "s.yaml:2: a reason");
+  Producer::instance().load_settings = quiet_settings;
+  const Session session;
 }
 
 void test_second_open_is_refused() {
@@ -546,6 +564,26 @@ void test_failures_and_their_log() {
 {"start": 2, "frame": 8, "kind": "incomplete", "filled": 0.5}
 )");
   Producer::instance().log.close();
+  CHECK(std::filesystem::remove(path));
+}
+
+// An application may use the library twice, like Harvester does.
+void test_the_log_goes_on_after_the_library_closes() {
+  const std::filesystem::path path = "gentl_test_twice.jsonl";
+  Settings one_drop{Pace::kWait, {{1, FaultKind::kDrop}}};
+  one_drop.log = path;
+  const With settings(one_drop);
+  for (int run = 0; run < 2; ++run) {
+    const Session session;
+    session.add_buffers(1);
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    CHECK(receive_numbers(session, 1) == std::vector<std::uint64_t>{2});
+  }
+  CHECK(content(path) ==
+        R"({"start": 1, "frame": 1, "kind": "drop"}
+{"start": 2, "frame": 1, "kind": "drop"}
+)");
   CHECK(std::filesystem::remove(path));
 }
 
@@ -1202,6 +1240,7 @@ int main() {
   Producer::instance().load_settings = quiet_settings;
   test_before_init();
   test_last_error();
+  test_a_mistake_in_the_settings();
   test_second_open_is_refused();
   test_wrong_handles();
   test_lists_and_names();
@@ -1212,6 +1251,7 @@ int main() {
   test_closing_the_stream_ends_the_acquisition();
   test_one_image_is_dropped();
   test_failures_and_their_log();
+  test_the_log_goes_on_after_the_library_closes();
   test_an_incomplete_image();
   test_an_image_without_a_buffer_has_no_failure();
   test_a_thousand_images();

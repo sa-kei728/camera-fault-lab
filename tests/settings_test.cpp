@@ -218,11 +218,21 @@ void test_values_of_another_form() {
   CHECK(refused("faults:\n  - drop\n", "2: a failure needs names with values"));
   CHECK(refused("log: \"\"\n", "1: log needs the path of a file"));
   CHECK(refused("log: ~\n", "1: log needs one value"));
-  CHECK(
-      refused("pace: wait\n---\npace: wait\n", "3: a second document begins"));
+  // A name in Shift_JIS.
+  CHECK(refused("log: \x8B\x4C.jsonl\n", "1: log is not a path in UTF-8"));
+  CHECK(refused("faults:\n  - {frame: 1, kind: drop}\n  -\n\npace: wait\n",
+                "1: faults has nothing as its failure 2"));
   // This text is from yaml-cpp.
   CHECK(refused("pace: wait\ncamera: {width: 640\n",
                 "3: end of map flow not found"));
+}
+
+// Nothing of the file may be ignored without a message.
+void test_a_second_document() {
+  const std::string refusal = "2: a second document begins";
+  CHECK(refused("pace: wait\n---\npace: wait\n", refusal));
+  CHECK(refused("---\n---\npace: wait\n", refusal));
+  CHECK(refused("pace: wait\n---\n~\n---\nfaults: nonsense\n", refusal));
 }
 
 // The requirement CFG-04, and that a path begins in the folder of the file.
@@ -237,6 +247,7 @@ void test_paths() {
       << "\xEF\xBB\xBFpace: wait\r\nlog: " << u8"\u8a18\u9332.jsonl" << "\r\n";
   const Settings settings = load_settings(file);
   CHECK(settings.pace == Pace::kWait);
+  CHECK(settings.log_place == file.u8string() + ":2");
   CHECK(settings.log ==
         folder / std::filesystem::u8path(u8"\u8a18\u9332.jsonl"));
   const std::filesystem::path elsewhere = std::filesystem::absolute("a.jsonl");
@@ -274,5 +285,6 @@ int main() {
   test_items_that_do_not_fit_the_kind();
   test_two_failures_of_one_image();
   test_values_of_another_form();
+  test_a_second_document();
   test_paths();
 }

@@ -102,6 +102,13 @@ void test_the_log_is_a_file() {
   log.add("third");
   log.close();
   CHECK(content(path) == "first\nsecond\nthird\n");
+  // Also when it had another file in between, or writes the path differently.
+  const std::filesystem::path other = "other.jsonl";
+  CHECK(log.open(other));
+  CHECK(log.open("." / path));
+  log.close();
+  CHECK(content(path) == "first\nsecond\nthird\n");
+  CHECK(std::filesystem::remove(other));
   // Nothing of an earlier run stays.
   FaultLog next_run;
   CHECK(next_run.open(path));

@@ -39,7 +39,7 @@ These tests set the failures in the code. Open: the same with a settings file an
 | FLT-01 | The four kinds happen at the chosen numbers | `test_failures_and_their_log`, `test_an_incomplete_image`, `test_a_stall_begins_with_the_wait`, `test_a_disconnect_comes_at_each_start` |
 | FLT-02 | Without failures in the settings, none happens | `test_a_thousand_images` |
 | FLT-03 | After a disconnect, the camera can be opened again | `test_a_disconnect_and_opening_again` |
-| FLT-04 | The log has one line of JSON for each failure | `test_failures_and_their_log`, `test_lines_of_the_log`, `test_the_log_is_a_file` |
+| FLT-04 | The log has one line of JSON for each failure | `test_failures_and_their_log`, `test_lines_of_the_log`, `test_the_log_is_a_file`, `test_the_log_goes_on_after_the_library_closes` |
 | FLT-05 | `start` chooses the acquisition that fails | `test_a_disconnect_and_opening_again`, `test_each_start_can_have_its_own_failure` |
 
 ## Settings file
@@ -48,7 +48,7 @@ These tests set the failures in the code. Open: the same with a settings file an
 | --- | --- | --- |
 | CFG-01 | An environment variable names the settings file | `check_with_settings` and `check_without_settings` with Harvester; `settings_test` |
 | CFG-02 | A mistake in the settings is an error | `check_mistakes` tries the four kinds with Harvester; `settings_test` tries more of each |
-| CFG-03 | The reason and the line go to the standard error output | `check_mistakes` compares the text |
+| CFG-03 | The reason and the line go to the standard error output | `check_mistakes` compares the text; `test_a_mistake_in_the_settings` finds the same in `GCGetLastError` |
 | CFG-04 | The path may have Japanese characters and spaces | `check_with_settings` and `check_mistakes` use such a folder, also in the CI on Windows |
 
 ## Quality and publication

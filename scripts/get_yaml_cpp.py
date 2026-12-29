@@ -5,10 +5,10 @@ is not there yet, checks the hash, and unpacks it. It does not try again.
 """
 
 import hashlib
+import http.client
 import shutil
 import sys
 import tarfile
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -25,7 +25,8 @@ SOURCE = FOLDER / "source"  # CMakeLists.txt looks for it here
 MARKER = SOURCE / "unpacked.sha256"  # which archive the source came from
 TIMEOUT_SECONDS = 60
 
-FAILURES = (urllib.error.URLError, TimeoutError, ValueError)
+# An OSError is also what urllib raises, and a connection that breaks.
+FAILURES = (OSError, http.client.HTTPException, ValueError)
 
 
 def is_expected(data: bytes) -> bool:
@@ -56,7 +57,8 @@ def unpack() -> None:
     """Replace the source, unless it came from this archive."""
     if MARKER.exists() and MARKER.read_text(encoding="utf-8") == SHA256:
         return
-    shutil.rmtree(SOURCE, ignore_errors=True)
+    if SOURCE.exists():
+        shutil.rmtree(SOURCE)
     SOURCE.mkdir()
     with tarfile.open(ARCHIVE) as archive:  # it has no folder at its top
         archive.extractall(SOURCE, filter="data")

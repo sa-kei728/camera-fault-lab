@@ -1,5 +1,6 @@
 #include "camera/settings.h"
 
+#include <yaml-cpp/eventhandler.h>
 #include <yaml-cpp/yaml.h>
 
 #include <algorithm>
@@ -48,6 +49,10 @@ struct Mistake : std::runtime_error {
 std::string quoted(const std::string& text) { return "\"" + text + "\""; }
 
 int line_of(const YAML::Mark& mark) { return mark.line + 1; }
+
+std::string place_of(const Path& file, int line) {
+  return file.u8string() + ":" + std::to_string(line);
+}
 
 // The value of one name, and the line of the name.
 struct Item {
@@ -235,6 +240,11 @@ std::vector<Fault> faults_of(const Item& item) {
   }
   std::vector<Fault> faults;
   for (const YAML::Node& node : item.value) {
+    if (node.IsNull()) {
+      // yaml-cpp gives such a node the line of what comes after it.
+      item.refuse("has nothing as its failure " +
+                  std::to_string(faults.size() + 1));
+    }
     const int line = line_of(node.Mark());
     const Fault fault = fault_of(node, line);
     if (std::any_of(faults.begin(), faults.end(), [&](const Fault& earlier) {
@@ -254,7 +264,10 @@ Path path_of(const Item& item) {
     item.refuse("needs the path of a file");
   }
   try {
-    return std::filesystem::u8path(text);
+    Path path = std::filesystem::u8path(text);
+    // On Linux, only a conversion finds bytes that are not UTF-8.
+    static_cast<void>(path.u32string());
+    return path;
   } catch (const std::system_error&) {
     item.refuse("is not a path in UTF-8");
   }
@@ -282,6 +295,7 @@ Settings settings_of(const YAML::Node& root, const Path& file) {
   }
   if (const Item* const log = find(items, "log")) {
     settings.log = log_of(*log, file);
+    settings.log_place = place_of(file, log->line);
   }
   if (const Item* const faults = find(items, "faults")) {
     settings.faults = faults_of(*faults);
@@ -289,15 +303,44 @@ Settings settings_of(const YAML::Node& root, const Path& file) {
   return settings;
 }
 
+// Refuses a second document in the text, and does nothing else. YAML::LoadAll
+// is no help: it ends at an empty document, and says nothing about the rest.
+class OneDocument : public YAML::EventHandler {
+ public:
+  void OnDocumentStart(const YAML::Mark& mark) override {
+    if (begun_) {
+      throw Mistake{line_of(mark), "a second document begins"};
+    }
+    begun_ = true;
+  }
+  void OnDocumentEnd() override {}
+  void OnNull(const YAML::Mark& /*mark*/, YAML::anchor_t /*anchor*/) override {}
+  void OnAlias(const YAML::Mark& /*mark*/, YAML::anchor_t /*anchor*/) override {
+  }
+  void OnScalar(const YAML::Mark& /*mark*/, const std::string& /*tag*/,
+                YAML::anchor_t /*anchor*/,
+                const std::string& /*value*/) override {}
+  void OnSequenceStart(const YAML::Mark& /*mark*/, const std::string& /*tag*/,
+                       YAML::anchor_t /*anchor*/,
+                       YAML::EmitterStyle::value /*style*/) override {}
+  void OnSequenceEnd() override {}
+  void OnMapStart(const YAML::Mark& /*mark*/, const std::string& /*tag*/,
+                  YAML::anchor_t /*anchor*/,
+                  YAML::EmitterStyle::value /*style*/) override {}
+  void OnMapEnd() override {}
+
+ private:
+  bool begun_ = false;
+};
+
 Settings parse(const std::string& text, const Path& file) {
-  const std::vector<YAML::Node> documents = YAML::LoadAll(text);
-  if (documents.size() > 1) {
-    throw Mistake{line_of(documents[1].Mark()), "a second document begins"};
+  std::istringstream stream(text);
+  YAML::Parser parser(stream);
+  OneDocument one;
+  while (parser.HandleNextDocument(one)) {
   }
-  if (documents.empty() || documents[0].IsNull()) {
-    return {};
-  }
-  return settings_of(documents[0], file);
+  const YAML::Node root = YAML::Load(text);
+  return root.IsNull() ? Settings{} : settings_of(root, file);
 }
 
 // Empty when the variable is not set. The path may have any characters.
@@ -319,8 +362,7 @@ Path settings_path() {
 
 Settings parse_settings(const std::string& text, const Path& file) {
   const auto error = [&](int line, const std::string& reason) {
-    return SettingsError(file.u8string() + ":" + std::to_string(line) + ": " +
-                         reason);
+    return SettingsError(place_of(file, line) + ": " + reason);
   };
   try {
     return parse(text, file);
