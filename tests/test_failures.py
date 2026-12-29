@@ -4,6 +4,8 @@ The camera counts its starts from when its file was loaded, so each application
 here is a process of its own: this file, with the name of what it does.
 """
 
+import _ctypes
+import ctypes
 import hashlib
 import json
 import os
@@ -55,6 +57,8 @@ LONG_STALL = """
 pace: wait
 faults: [{frame: 3, kind: stall, ms: 10000}]
 """
+LOG = "faults.jsonl"
+WITH_LOG = f"log: {LOG}"
 FILLED = SIZE * 3 // 10
 
 
@@ -120,6 +124,15 @@ def receive(acquirer: ImageAcquirer) -> dict[str, object] | str:
 def receive_all(producer: str, pause: float) -> None:
     """Print what comes until the disconnect, and after opening again."""
     events: list[dict[str, object] | str] = []
+    try:
+        receive_into(events, producer, pause)
+    finally:  # also what came before an error
+        print(json.dumps(events))
+
+
+def receive_into(
+    events: list[dict[str, object] | str], producer: str, pause: float
+) -> None:
     with open_harvester(producer) as harvester:
         acquirer = harvester.create()
         acquirer.start()
@@ -134,7 +147,6 @@ def receive_all(producer: str, pause: float) -> None:
                 events.append(receive(acquirer))
                 time.sleep(pause)
             acquirer.stop()
-    print(json.dumps(events))
 
 
 def fast(producer: str) -> None:
@@ -201,11 +213,35 @@ def check_stop_in_a_stall(producer: str) -> None:
         assert seconds < STOP_SECONDS, f"the stop took {seconds:.1f} s"
 
 
+def load_and_unload(producer: str) -> None:
+    library = ctypes.CDLL(producer)
+    assert library.GCInitLib() == 0
+    assert library.GCCloseLib() == 0
+    if sys.platform == "win32":
+        _ctypes.FreeLibrary(library._handle)
+    else:
+        _ctypes.dlclose(library._handle)
+
+
+def check_loading_again(producer: str) -> None:
+    """Expect that the camera goes on where it was when it is loaded again.
+
+    Harvester.update() unloads the file and loads it again. A camera that began
+    anew would count its starts from 1, and would empty the log.
+    """
+    log = Path(os.environ[VARIABLE]).with_name(LOG)
+    load_and_unload(producer)
+    log.write_text("a line\n", "utf-8")
+    load_and_unload(producer)
+    assert log.read_text("utf-8") == "a line\n", "the camera began anew"
+
+
 APPLICATIONS: dict[str, Callable[[str], None]] = {
     "fast": fast,
     "slow": slow,
     "fetch": check_fetch,
     "reopen": check_opening_again,
+    "reload": check_loading_again,
     "stop": check_stop_in_a_stall,
 }
 
@@ -223,9 +259,12 @@ def run(producer: str, application: str, settings: str) -> tuple[str, str]:
             timeout=PROCESS_SECONDS,
             check=False,
         )
-        assert result.returncode == 0, f"{application}: {result.stderr}"
-        log = file.with_name("faults.jsonl")
-        return result.stdout, log.read_text("utf-8") if log.exists() else ""
+        path = file.with_name(LOG)
+        log = path.read_text("utf-8") if path.exists() else ""
+        assert result.returncode == 0, (
+            f"{application}: {result.stderr}\n{result.stdout}\n{log}"
+        )
+        return result.stdout, log
 
 
 def image(number: int, filled: int = SIZE) -> dict[str, object]:
@@ -274,6 +313,7 @@ def main() -> None:
     check_repeated_runs(producer)
     run(producer, "fetch", ALL_FOUR)
     run(producer, "reopen", DISCONNECT_ONCE)
+    run(producer, "reload", WITH_LOG)
     run(producer, "stop", LONG_STALL)
     print(f"Harvester got the four failures, the same in {RUNS} runs.")
 
