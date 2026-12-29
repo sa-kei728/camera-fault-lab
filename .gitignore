@@ -16,3 +16,11 @@ Desktop.ini
 # Logs and temporary files
 *.log
 tmp/
+
+# Builds and Python
+build/
+__pycache__/
+.venv/
+
+# The license of GenICam: get this file when building, and never commit it
+GenTL.h

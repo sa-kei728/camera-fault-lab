@@ -4,16 +4,16 @@
 
 ## Project
 
-<!-- One or two sentences: what this project is, and the main technologies. -->
+camera-fault-lab is a virtual camera for testing how camera applications handle errors. It is a GenTL producer (a `.cti` file) that causes four kinds of failures (drop, incomplete, stall, disconnect) at the image numbers in a settings file, the same way every time. There is no code yet: start from `docs/requirements.md`, which the user has agreed to, and from issue #1. After issue #3, the user decides whether to go on, so do not start issue #4 before that.
+
+Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
+
+Never commit the GenICam standards, `GenTL.h`, or the description XML of other cameras. Do not write that this project conforms to GenICam, or that it has to do with the EMVA.
 
 ## Commands
 
-<!-- Fill in the exact commands. Remove the ones that do not apply. -->
+<!-- Add setup, build, test, and lint when they exist. -->
 
-- Setup:
-- Build:
-- Test:
-- Lint and format:
 - Check documents: `python3 scripts/check_docs.py`
 
 ## Working rules
@@ -63,8 +63,7 @@ A link leads to the details in `docs/rules.md`, which lists every rule. Read the
 
 ## Documentation
 
-<!-- Name the documents that are in one language only, such as `docs/decisions/`. The rules below are for all others. -->
-
+- `docs/requirements.md`, `docs/decisions/`, and `notes/` are in Japanese only. The rules below are for all others.
 - English is the source of truth: `README.md` and the documents in `docs/` and its subfolders, such as `docs/interfaces/`.
 - Japanese translations are `README.ja.md` and the documents in `docs/ja/`, with the same subfolders and file names as the English documents.
 - When you change a document, update its translation in the same change.

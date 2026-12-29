@@ -159,6 +159,8 @@ An interface is what a program or a person outside the repository relies on, and
 
 When a project already has interfaces, list in this section where each one is described now, and make an issue for bringing them together. Until then, that list says what to change.
 
+In this project, nothing is built yet. `docs/requirements.md` describes the interfaces that v0.1 will have: the settings file, the environment variable that names it, the log of the failures, and the features of the camera. Describe each one in `docs/interfaces/` in the change that builds it.
+
 ### Load on other sites
 
 A site that gets too many requests may shut us out, and it is run for people who read it. These rules hold for every request to a site that is not ours: from the code of the project, from a script that runs once, from a command such as `curl`, and from an agent that looks something up.
@@ -229,7 +231,7 @@ A website of the project is for the people who use the product. Internal documen
 
 ## 4. Releases
 
-- Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. Write here what has to be true before 1.0.
+- Versions look like `v1.2.3`. Until 1.0, a new feature or an incompatible change raises the middle number, and only corrections raise the last one. A change is incompatible when somebody who uses an [interface](#specifications-of-interfaces) has to change something so that it goes on working. What has to be true before 1.0 is not decided yet.
 - A person agrees before a version is tagged, and again before it is published.
 - Never move or delete the tag of a release. If something fails after the tag, correct it and use the next version. One name must not stand for two contents.
 - Write the notes of a release in English and in Japanese, and put both into the text of the release, English first. The page of the releases on GitHub cannot switch the language. When a script adds a list of changes, one list is enough for both.
@@ -325,10 +327,10 @@ When the same mistake happens twice, first look for a test or a setting that pre
 
 Other projects bring their rules to the template too. An agent looks for them when it starts work, and before each new task.
 
-Taken in up to this commit of the template: `COMMIT`
+Taken in up to this commit of the template: `d3311e3ee2882cfa14e5d4f46385e0d92e5c3b30ae7a3e8729a6cbce20de48b9`
 
 ```sh
-gh api repos/sa-kei728/AgentDevelopment/compare/COMMIT...main --jq '.commits[].commit.message, .files[].filename'
+gh api repos/sa-kei728/AgentDevelopment/compare/d3311e3ee2882cfa14e5d4f46385e0d92e5c3b30ae7a3e8729a6cbce20de48b9...main --jq '.commits[].commit.message, .files[].filename'
 ```
 
 - Take only what is merged into `main` of the template. An open pull request is not a rule yet.
