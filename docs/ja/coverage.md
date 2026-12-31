@@ -79,8 +79,8 @@
 | VID-09 | 使えない動画は、理由と行番号のあるエラーになる | `test_broken_video.py` の `check_reasons`、`test_headers_that_do_not_work`、`test_files_that_do_not_work` |
 | VID-10 | 壊れた動画でも、アプリは落ちない | `check_short_files` と `check_reasons` は、アプリを別のプロセスで動かす。`test_a_header_that_ends_anywhere` |
 | VID-11 | 撮影中に動画を読めなくなったら、エラーを返す | `test_a_video_that_becomes_shorter` は両方の進み方で試す。`check_shortened_video` は Harvester で試す |
-| VID-12 | 動画が長くなっても、メモリの使用量は増えない | 未: #40 |
-| VID-13 | 4 GiBを超える動画も使える | 未: #40 |
+| VID-12 | 動画が長くなっても、メモリの使用量は増えない | `test_long_video.py` の `check_memory` |
+| VID-13 | 4 GiBを超える動画も使える | `test_long_video.py` の `check_large_file` |
 | VID-14 | 4種類の失敗は、模様の時と同じ動きをする | 未: #41 |
 | VID-15 | 動画を指定しなければ、v0.1と同じ | v0.1の試験が、変更なしで通る |
 | VID-16 | 動画と正解を作るサンプル | 未: #41 |

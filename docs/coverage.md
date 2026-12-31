@@ -79,8 +79,8 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | VID-09 | A video that cannot be used is an error with a reason and the line | `check_reasons` in `test_broken_video.py`; `test_headers_that_do_not_work`, `test_files_that_do_not_work` |
 | VID-10 | A broken video does not crash the application | `check_short_files` and `check_reasons` run the application as another process; `test_a_header_that_ends_anywhere` |
 | VID-11 | A video that cannot be read any more ends the acquisition with an error | `test_a_video_that_becomes_shorter` with both paces; `check_shortened_video` with Harvester |
-| VID-12 | A longer video does not need more memory | Open: #40 |
-| VID-13 | A video may be larger than 4 GiB | Open: #40 |
+| VID-12 | A longer video does not need more memory | `check_memory` in `test_long_video.py` |
+| VID-13 | A video may be larger than 4 GiB | `check_large_file` in `test_long_video.py` |
 | VID-14 | The four failures work as with the patterns | Open: #41 |
 | VID-15 | Without a video, everything is as in v0.1 | The tests of version 0.1 pass without a change |
 | VID-16 | A sample makes a video and its right answers | Open: #41 |
