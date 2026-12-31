@@ -78,7 +78,12 @@ def check_with_settings(producer: str, folder: Path) -> None:
                     assert buffer.frame_id == number, (buffer.frame_id, number)
             acquirer.stop()
     log = (folder / "記録.jsonl").read_text(encoding="utf-8")
-    assert json.loads(log) == {"start": 1, "frame": 2, "kind": "drop"}, log
+    assert json.loads(log) == {
+        "format": 1,
+        "start": 1,
+        "frame": 2,
+        "kind": "drop",
+    }, log
 
 
 def cameras_and_errors(producer: str, file: Path) -> tuple[str, str]:

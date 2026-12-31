@@ -1,0 +1,4 @@
+{"format": 1, "start": 1, "frame": 31, "kind": "incomplete", "filled": 0.5}
+{"format": 1, "start": 1, "frame": 55, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 70, "kind": "stall", "ms": 1500}
+{"format": 1, "start": 1, "frame": 90, "kind": "disconnect"}

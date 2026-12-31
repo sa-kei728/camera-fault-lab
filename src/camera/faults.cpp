@@ -48,7 +48,8 @@ std::size_t filled_bytes(double filled, std::size_t image_bytes) {
 }
 
 std::string log_line(const Fault& fault, std::uint64_t start) {
-  std::string line = R"({"start": )" + std::to_string(start) +
+  std::string line = R"({"format": )" + std::to_string(kLogFormat) +
+                     R"(, "start": )" + std::to_string(start) +
                      R"(, "frame": )" + std::to_string(fault.image) +
                      R"(, "kind": ")" + name_of(fault.kind) + '"';
   if (fault.kind == FaultKind::kIncomplete) {
