@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <iostream>
 
+#include "camera/video.h"
 #include "gentl/call.h"
 
 namespace fault_lab {
@@ -265,12 +267,27 @@ std::size_t Producer::images_without_waiting() const {
   return images;
 }
 
+// Another image instead would make the result of a test wrong without a sign,
+// so the camera is gone, as after a disconnect. The log has only the failures
+// from the settings, so the reason is not there.
+void Producer::lose_video(const VideoError& error) {
+  std::cerr << kSystemId << ": video \""
+            << settings.camera.video->file().u8string()
+            << "\": " << error.what() << '\n';
+  disconnected = true;
+}
+
 void Producer::make_image() {
   const Fault* const fault = next_fault();
   Buffer& next = *stream.queue.front();
+  try {
+    camera->render(stream.last_number + 1, next.base);
+  } catch (const VideoError& error) {
+    lose_video(error);
+    return;
+  }
   stream.queue.pop_front();
   ++stream.last_number;
-  camera->render(stream.last_number, next.base);
   next.filled = true;
   next.width = camera->width();
   next.height = camera->height();
@@ -296,6 +313,7 @@ void Producer::make_image() {
 Buffer& Producer::deliver() {
   if (stream.output.empty()) {
     make_image();
+    require_answer(*this);
   }
   Buffer& oldest = *stream.output.front();
   stream.output.pop_front();

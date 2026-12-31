@@ -80,6 +80,12 @@ The video is a file in the format Y4M (YUV4MPEG2), which has no compression:
 
 The camera reads through the whole video at `GCInitLib`, and keeps the file open until `GCCloseLib`. Do not change the file while an application uses the camera.
 
+When an image cannot be read any more during an acquisition, for example because the file became shorter, the camera acts as after a `disconnect`: the images before it still arrive, and then waiting for an image, and reading or writing a feature, return `GC_ERR_IO` until the application opens the camera again. The reason is on the standard error output. It is not in the log, which has only the failures from the settings file:
+
+```text
+camera-fault-lab: video "/home/me/parts.y4m": image 3 cannot be read any more
+```
+
 ### Pace
 
 - `realtime`: images come at the frame rate, like those of a real camera. An image is lost when no buffer is free, so the result depends on the speed of the application.

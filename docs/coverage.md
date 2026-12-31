@@ -76,9 +76,9 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | VID-06 | The frame rate comes from the video, unless the settings have one | `check_video` and `check_frame_rate` compare the feature and the times |
 | VID-07 | The path is relative to the settings file | `check_video` starts in another folder than that of the settings file |
 | VID-08 | `video` together with a size or a pattern is an error | `check_mistakes` in `test_video.py`, `test_the_settings_can_change_only_the_frame_rate` |
-| VID-09 | A video that cannot be used is an error with a reason and the line | Open: #39 |
-| VID-10 | A broken video does not crash the application | Open: #39 |
-| VID-11 | A video that cannot be read any more ends the acquisition with an error | Open: #39 |
+| VID-09 | A video that cannot be used is an error with a reason and the line | `check_reasons` in `test_broken_video.py`; `test_headers_that_do_not_work`, `test_files_that_do_not_work` |
+| VID-10 | A broken video does not crash the application | `check_short_files` and `check_reasons` run the application as another process; `test_a_header_that_ends_anywhere` |
+| VID-11 | A video that cannot be read any more ends the acquisition with an error | `test_a_video_that_becomes_shorter` with both paces; `check_shortened_video` with Harvester |
 | VID-12 | A longer video does not need more memory | Open: #40 |
 | VID-13 | A video may be larger than 4 GiB | Open: #40 |
 | VID-14 | The four failures work as with the patterns | Open: #41 |

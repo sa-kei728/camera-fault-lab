@@ -1193,6 +1193,48 @@ std::string describe(const Session& session, BUFFER_HANDLE buffer) {
   return text + '\n';
 }
 
+// Images 1 and 2 are still in the file, and image 3 is not.
+void test_a_video_that_becomes_shorter(Pace pace) {
+  const auto file =
+      std::filesystem::temp_directory_path() / "camera_fault_lab_shorter.y4m";
+  const std::string image =
+      "FRAME\n" + std::string(std::size_t{256} * 256, 'a');
+  const std::string start = "YUV4MPEG2 W256 H256 F30:1 Cmono\n";
+  std::ofstream(file, std::ios::binary) << start << image << image << image;
+  test_clock_ns = 0;
+  const With settings({}, test_clock);
+  Producer::instance().load_settings = [&] {
+    Settings with_video{pace};
+    with_video.camera.video = std::make_shared<fault_lab::Video>(file);
+    return with_video;
+  };
+  {
+    Session session;
+    session.add_buffers(8);
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    std::filesystem::resize_file(file, start.size() + 2 * image.size() + 100);
+    move_clock_past(0, 5);
+    CHECK(receive_numbers(session, 2) == std::vector<std::uint64_t>({1, 2}));
+    CHECK(session.wait(GENTL_INFINITE) == GC_ERR_IO);
+    CHECK(session.wait(0) == GC_ERR_IO);
+    CHECK(session.waiting_images() == 0);
+    CHECK(session.read_width() == GC_ERR_IO);
+    close_after_disconnect(session);
+
+    // Opening the camera again helps when the file is whole again.
+    std::filesystem::resize_file(file, start.size() + 3 * image.size());
+    session.open_camera();
+    session.add_buffers(8);
+    CHECK(session.start_stream() == GC_ERR_SUCCESS);
+    CHECK(session.start_camera() == GC_ERR_SUCCESS);
+    move_clock_past(test_clock_ns, 4);
+    CHECK(receive_numbers(session, 4) ==
+          std::vector<std::uint64_t>({1, 2, 3, 4}));
+  }
+  std::filesystem::remove(file);
+}
+
 struct Application {
   int buffers;
   std::chrono::milliseconds work;  // with each image
@@ -1300,5 +1342,7 @@ int main() {
   test_a_disconnect_comes_at_each_start();
   test_realtime_delivers_the_images_before_a_disconnect();
   test_a_disconnect_ends_a_wait();
+  test_a_video_that_becomes_shorter(Pace::kWait);
+  test_a_video_that_becomes_shorter(Pace::kRealtime);
   test_ten_runs_are_the_same();
 }
