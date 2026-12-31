@@ -13,18 +13,18 @@ A real camera rarely fails at the moment you want, so the error handling of a ca
 - **stall:** no image arrives for a set time.
 - **disconnect:** the camera stops answering.
 
-**Status:** the requirements of the first version (v0.1) are settled, and the camera can be used from an application: its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set, and [a settings file](docs/interfaces/settings.md) says which images fail. [Two recorders](samples/) show why a dropped image matters. The files of each version are in the [releases](https://github.com/sa-kei728/camera-fault-lab/releases), and the work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
+**Status:** the requirements of the first version (v0.1) are settled, and the camera can be used from an application: its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set, and [a settings file](docs/interfaces/settings.md) says which images fail. [Two recorders](samples/) show why a dropped image matters. The next version (v0.2) also [plays a video](docs/interfaces/settings.md), and `main` has this already. The files of each version are in the [releases](https://github.com/sa-kei728/camera-fault-lab/releases), and the work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
 
 This project does not claim to conform to GenICam, and has no connection with the EMVA. The standards and `GenTL.h` are not in this repository, and must not be added to it.
 
 ### Scope
 
-The camera makes monochrome images of 8 bits (`Mono8`) with a test pattern, for 64-bit applications on Linux and Windows that load a GenTL producer. The CI tests it with [Harvester](https://github.com/genicam/harvesters). Version 0.1 leaves these things out:
+The camera makes monochrome images of 8 bits (`Mono8`) with a test pattern, for 64-bit applications on Linux and Windows that load a GenTL producer. The CI tests it with [Harvester](https://github.com/genicam/harvesters). The camera leaves these things out:
 
 - **Other processes:** each application gets a camera of its own. So two applications can open it at the same time, which a real camera refuses.
 - **The connection:** packets that are sent again, IP addresses, and a lack of bandwidth.
 - **Plugging and unplugging:** after a disconnect, the camera stays in the list.
-- **Your own images:** the camera cannot play a video or show a picture.
+- **Videos with color or compression:** the camera plays only uncompressed gray videos (Y4M, `Cmono`), and version 0.1.0 plays none.
 
 ## Getting Started
 
@@ -71,7 +71,31 @@ The first command reports a success. The second one says that image 10 is missin
 
 `samples/recorder_before.py` does not look at the numbers, and reports a success both times. To test your own application, set `CAMERA_FAULT_CONFIG` to [your settings file](docs/interfaces/settings.md), and let the application load the `.cti` file.
 
-In PowerShell on Windows, write `$env:CAMERA_FAULT_CONFIG = "samples/drop.yaml"` on a line of its own before the command. The Python is `.venv\Scripts\python.exe`, and the camera is `build/windows/Release/camera_fault_lab.cti`. Smart App Control of Windows 11 can block the file: [Build and test](docs/development.md#smart-app-control-of-windows-11).
+### Judge the parts of a video
+
+This needs the source of `main`, because version 0.1.0 plays no video. A script makes a video of ten parts on a belt, with the right answers. An application counts the parts, and finds the bad ones. The camera sends the video, first without failures, then with two:
+
+```sh
+.venv/bin/python samples/make_parts.py build/parts
+CAMERA_FAULT_CONFIG=build/parts/normal.yaml .venv/bin/python samples/judge_parts.py build/linux/camera_fault_lab.cti build/parts/answers.json
+CAMERA_FAULT_CONFIG=build/parts/faults.yaml .venv/bin/python samples/judge_parts.py build/linux/camera_fault_lab.cti build/parts/answers.json
+```
+
+The first result is the same as the right answers. In the second one, the application misses a good part, whose image arrived only in part, and a bad part, whose image was dropped:
+
+```text
+部品 10個、うち不良 2個
+すべて正解と一致しました。
+部品 8個、うち不良 1個
+違い: 番号 31 の部品。正解は良品、アプリの結果は見ていない
+違い: 番号 55 の部品。正解は不良、アプリの結果は見ていない
+```
+
+The application notices neither failure on its own: only the right answers show them.
+
+### On Windows
+
+In PowerShell, write `$env:CAMERA_FAULT_CONFIG = "samples/drop.yaml"` on a line of its own before the command. The Python is `.venv\Scripts\python.exe`, and the camera is `build/windows/Release/camera_fault_lab.cti`. Smart App Control of Windows 11 can block the file: [Build and test](docs/development.md#smart-app-control-of-windows-11).
 
 ## Development
 

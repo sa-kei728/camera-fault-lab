@@ -81,10 +81,10 @@
 | VID-11 | 撮影中に動画を読めなくなったら、エラーを返す | `test_a_video_that_becomes_shorter` は両方の進み方で試す。`check_shortened_video` は Harvester で試す |
 | VID-12 | 動画が長くなっても、メモリの使用量は増えない | `test_long_video.py` の `check_memory` |
 | VID-13 | 4 GiBを超える動画も使える | `test_long_video.py` の `check_large_file` |
-| VID-14 | 4種類の失敗は、模様の時と同じ動きをする | 未: #41 |
+| VID-14 | 4種類の失敗は、模様の時と同じ動きをする | `test_video_failures.py` の `check_failures_of_video`。10回実行する |
 | VID-15 | 動画を指定しなければ、v0.1と同じ | v0.1の試験が、変更なしで通る |
-| VID-16 | 動画と正解を作るサンプル | 未: #41 |
-| VID-17 | 部品を判定し、正解との違いを表示するサンプルアプリ | 未: #41 |
+| VID-16 | 動画と正解を作るサンプル | `test_parts.py` の `check_right_results` |
+| VID-17 | 部品を判定し、正解との違いを表示するサンプルアプリ | `test_parts.py` の `check_right_results` と `check_wrong_results` |
 | VID-18 | 動画が終わったら先頭に戻り、番号は続ける | `check_video` が、90枚の動画から200枚を受け取る |
 | VID-19 | 動画のパスに、日本語や空白があってもよい | LinuxとWindowsの `check_video`。フォルダーと動画の名前に、日本語と空白がある |
-| VID-20 | サンプルのスクリプトは、何度動かしても同じ内容を作る | 未: #41 |
+| VID-20 | サンプルのスクリプトは、何度動かしても同じ内容を作る | `test_parts.py` の `check_same_bytes` が、2回の結果と、LinuxとWindowsでのハッシュを比べる |

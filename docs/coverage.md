@@ -81,10 +81,10 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | VID-11 | A video that cannot be read any more ends the acquisition with an error | `test_a_video_that_becomes_shorter` with both paces; `check_shortened_video` with Harvester |
 | VID-12 | A longer video does not need more memory | `check_memory` in `test_long_video.py` |
 | VID-13 | A video may be larger than 4 GiB | `check_large_file` in `test_long_video.py` |
-| VID-14 | The four failures work as with the patterns | Open: #41 |
+| VID-14 | The four failures work as with the patterns | `check_failures_of_video` in `test_video_failures.py`, with 10 runs |
 | VID-15 | Without a video, everything is as in v0.1 | The tests of version 0.1 pass without a change |
-| VID-16 | A sample makes a video and its right answers | Open: #41 |
-| VID-17 | A sample application judges the parts and shows where it differs from the right answers | Open: #41 |
+| VID-16 | A sample makes a video and its right answers | `check_right_results` in `test_parts.py` |
+| VID-17 | A sample application judges the parts and shows where it differs from the right answers | `check_right_results` and `check_wrong_results` in `test_parts.py` |
 | VID-18 | When the video ends, it starts again and the number goes on | `check_video` gets 200 images of a video with 90 |
 | VID-19 | The path of the video may have Japanese characters and spaces | `check_video` on Linux and Windows: the folder and the video have such names |
-| VID-20 | The sample makes the same bytes each time | Open: #41 |
+| VID-20 | The sample makes the same bytes each time | `check_same_bytes` in `test_parts.py` compares two runs, and the hashes on Linux and Windows |

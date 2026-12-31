@@ -16,8 +16,10 @@ import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
+import numpy as np
 from genicam import gentl
 from harvesters.core import Callback, Harvester, ImageAcquirer
 from patterns import counter
@@ -38,9 +40,8 @@ IMAGES_AFTER = 1000  # after the camera was opened again
 LAST = 9  # the last image of the second start in all_four
 DISCONNECT = 8
 
-CAMERA = f"camera: {{width: {WIDTH}, height: {HEIGHT}, fps: {FPS}, pattern: counter}}"
-ALL_FOUR = f"""
-{CAMERA}
+CAMERA = f"camera: {{width: {WIDTH}, height: {HEIGHT}, fps: {FPS}, pattern: counter}}\n"
+FOUR_FAULTS = f"""
 pace: wait
 log: faults.jsonl
 faults:
@@ -267,9 +268,16 @@ def run(producer: str, application: str, settings: str) -> tuple[str, str]:
         return result.stdout, log
 
 
-def image(number: int, filled: int = SIZE) -> dict[str, object]:
+def count_up(number: int) -> np.ndarray:
+    """Return the pixels of the test pattern of CAMERA."""
+    return counter(number, WIDTH, HEIGHT)
+
+
+def expected_image(
+    source: Callable[[int], np.ndarray], number: int, filled: int = SIZE
+) -> dict[str, object]:
     """Return what has to arrive, with zeros after the part that was filled."""
-    pixels = counter(number, WIDTH, HEIGHT).flatten()
+    pixels = source(number).flatten()
     pixels[filled:] = 0
     shown = number if number < 6 else number + FPS * STALL_MS // 1000
     return {
@@ -281,8 +289,15 @@ def image(number: int, filled: int = SIZE) -> dict[str, object]:
     }
 
 
-def check_repeated_runs(producer: str) -> None:
-    """Expect the settings, in the same way each time, and from a slow one too."""
+def check_repeated_runs(
+    producer: str, camera: str, source: Callable[[int], np.ndarray]
+) -> None:
+    """Expect the settings, in the same way each time, and from a slow one too.
+
+    The camera has to send the pixels of the source, with the size of CAMERA.
+    """
+    image = partial(expected_image, source)
+    settings = camera + FOUR_FAULTS
     before = [image(1), image(3), image(4, FILLED), image(5), "timeout"]
     first = [*before, image(6), image(7), "lost"]
     second = [*before, *(image(number) for number in range(6, LAST + 1))]
@@ -298,7 +313,7 @@ def check_repeated_runs(producer: str) -> None:
     ]
     applications = ["slow"] + ["fast"] * (RUNS - 1)
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        runs = list(pool.map(lambda name: run(producer, name, ALL_FOUR), applications))
+        runs = list(pool.map(lambda name: run(producer, name, settings), applications))
     printed, written = runs[0]
     assert json.loads(printed) == first + second, printed
     assert [json.loads(line) for line in written.splitlines()] == log, written
@@ -310,8 +325,8 @@ def main() -> None:
     if len(sys.argv) > 2:
         APPLICATIONS[sys.argv[2]](producer)
         return
-    check_repeated_runs(producer)
-    run(producer, "fetch", ALL_FOUR)
+    check_repeated_runs(producer, CAMERA, count_up)
+    run(producer, "fetch", CAMERA + FOUR_FAULTS)
     run(producer, "reopen", DISCONNECT_ONCE)
     run(producer, "reload", WITH_LOG)
     run(producer, "stop", LONG_STALL)
