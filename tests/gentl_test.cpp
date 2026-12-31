@@ -2,12 +2,14 @@
 #include <GenTL.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -930,6 +932,75 @@ void test_waiting_ends() {
   CHECK(closed == GC_ERR_ABORT || closed == GC_ERR_INVALID_HANDLE);
 }
 
+// Set when the thread that waits reads the clock below.
+std::atomic<bool> has_begun_to_wait{false};
+thread_local bool is_the_one_that_waits = false;
+
+// Stands still, so that no image ever comes. The producer reads the clock with
+// its lock held. Another thread that sees the flag therefore gets the lock only
+// when the wait has begun.
+std::uint64_t clock_that_sees_the_wait() {
+  if (is_the_one_that_waits) {
+    has_begun_to_wait = true;
+  }
+  return 0;
+}
+
+// The call has to end, although an event is registered again so soon after that
+// the thread finds one when it wakes up.
+template <typename Replace>
+void check_the_wait_ends(Session& session, Replace&& replace_event) {
+  CHECK(session.start_stream() == GC_ERR_SUCCESS);
+  CHECK(session.start_camera() == GC_ERR_SUCCESS);
+  has_begun_to_wait = false;
+  std::future<GC_ERROR> waiting =
+      std::async(std::launch::async, [event = session.event] {
+        is_the_one_that_waits = true;
+        EVENT_NEW_BUFFER_DATA data = {};
+        std::size_t size = sizeof data;
+        return EventGetData(event, &data, &size, GENTL_INFINITE);
+      });
+  while (!has_begun_to_wait) {
+    std::this_thread::yield();
+  }
+  replace_event();
+  const bool ended =
+      waiting.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+  if (!ended) {
+    EventKill(session.event);  // or the test would never end
+  }
+  CHECK(waiting.get() == GC_ERR_ABORT);
+  CHECK(ended);
+  CHECK(session.write(Register::kAcquisitionStop, 1) == GC_ERR_SUCCESS);
+}
+
+// Which thread comes first is up to the computer, so each is done many times.
+void test_waiting_ends_when_the_event_is_replaced() {
+  const With settings({Pace::kRealtime, {}}, clock_that_sees_the_wait);
+  Session session;
+  for (int i = 0; i < 200; ++i) {
+    check_the_wait_ends(session, [&] {
+      CHECK(GCUnregisterEvent(session.stream, EVENT_NEW_BUFFER) ==
+            GC_ERR_SUCCESS);
+      CHECK(GCRegisterEvent(session.stream, EVENT_NEW_BUFFER, &session.event) ==
+            GC_ERR_SUCCESS);
+    });
+    CHECK(session.stop_stream() == GC_ERR_SUCCESS);
+  }
+  const std::string id = first_id([&](char* text, size_t* size) {
+    return DevGetDataStreamID(session.device, 0, text, size);
+  });
+  for (int i = 0; i < 200; ++i) {
+    check_the_wait_ends(session, [&] {
+      CHECK(DSClose(session.stream) == GC_ERR_SUCCESS);
+      CHECK(DevOpenDataStream(session.device, id.c_str(), &session.stream) ==
+            GC_ERR_SUCCESS);
+      CHECK(GCRegisterEvent(session.stream, EVENT_NEW_BUFFER, &session.event) ==
+            GC_ERR_SUCCESS);
+    });
+  }
+}
+
 // The numbers of the condition of issue 8, with the real clock.
 void test_a_stall_begins_with_the_wait() {
   const With settings({Pace::kWait, {{2, FaultKind::kStall, 0, 0, 1500}}});
@@ -1332,6 +1403,7 @@ int main() {
   test_missing_functions();
   test_small_buffer_is_refused();
   test_waiting_ends();
+  test_waiting_ends_when_the_event_is_replaced();
   test_a_stall_begins_with_the_wait();
   test_a_stall_as_long_as_the_wait_is_no_timeout();
   test_wait_goes_on_after_a_stall();

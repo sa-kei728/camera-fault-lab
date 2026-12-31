@@ -104,6 +104,9 @@ class Producer {
   FaultLog log;
   // The acquisitions since the library was loaded. Closing it keeps the count.
   std::uint64_t starts = 0;
+  // The registrations of the event that ended since then. A call that waits
+  // sees by it that its own one ended, also when there is a new one already.
+  std::uint64_t unregistrations = 0;
   // Tests put another clock here, so that they do not depend on the speed of
   // the computer.
   std::uint64_t (*clock)() = steady_ns;

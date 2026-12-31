@@ -62,7 +62,7 @@ The functions return the error codes of GenTL. These are the choices of this cam
 
 - Opening something that is already open returns `GC_ERR_RESOURCE_IN_USE`.
 - `DSStartAcquisition` returns `GC_ERR_BUFFER_TOO_SMALL` when an announced buffer is smaller than `PayloadSize`.
-- `EventGetData` returns `GC_ERR_TIMEOUT` when no image comes in time, and `GC_ERR_ABORT` after `EventKill`.
+- `EventGetData` returns `GC_ERR_TIMEOUT` when no image comes in time, and `GC_ERR_ABORT` after `EventKill`, or when the event is unregistered during the wait, also when it is registered again at once.
 - Only the event for new buffers can be registered. All others return `GC_ERR_NOT_IMPLEMENTED`.
 - Writing a value outside of the limits, or between two steps, returns `GC_ERR_INVALID_VALUE`.
 - Writing a feature that cannot change during an acquisition returns `GC_ERR_ACCESS_DENIED` during one.
