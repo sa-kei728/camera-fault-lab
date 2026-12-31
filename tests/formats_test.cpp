@@ -16,6 +16,7 @@
 #include "camera/faults.h"
 #include "camera/limits.h"
 #include "camera/settings.h"
+#include "camera/video.h"
 #include "check.h"
 
 using fault_lab::Fault;
@@ -44,6 +45,16 @@ bool same(const std::vector<Fault>& a, const std::vector<Fault>& b) {
   return true;
 }
 
+// Reads the next line of a sample, without the end that Git adds on Windows.
+std::string next_line(std::ifstream& log) {
+  std::string line;
+  CHECK(std::getline(log, line));
+  if (!line.empty() && line.back() == '\r') {
+    line.pop_back();
+  }
+  return line;
+}
+
 void test_all_items_of_v0_1_0(const std::filesystem::path& folder) {
   const Settings settings = load_settings(folder / "all.yaml");
   CHECK(settings.camera.width == 1280);
@@ -58,15 +69,30 @@ void test_all_items_of_v0_1_0(const std::filesystem::path& folder) {
                                {500, FaultKind::kDisconnect, 0, 1}}));
 
   std::ifstream log(folder / "faults.jsonl");
-  std::string line;
   for (const Fault& fault : settings.faults) {
-    CHECK(std::getline(log, line));
-    if (!line.empty() && line.back() == '\r') {
-      line.pop_back();  // Git on Windows
-    }
-    CHECK(log_line(fault, 1) == line);
+    // Only the number of the format is new, and a line without it means 1.
+    CHECK(log_line(fault, 1) == R"({"format": 1, )" + next_line(log).substr(1));
   }
-  CHECK(!std::getline(log, line));
+  std::string rest;
+  CHECK(!std::getline(log, rest));
+}
+
+void test_the_new_items_of_v0_2_0(const std::filesystem::path& folder) {
+  const Settings settings = load_settings(folder / "video.yaml");
+  CHECK(settings.camera.video != nullptr);
+  CHECK(settings.camera.video->count() == 2);
+  CHECK(settings.camera.width == 64);
+  CHECK(settings.camera.height == 64);
+  CHECK(settings.camera.frame_rate == 30);  // the settings, not the video
+  CHECK(settings.camera.test_pattern == fault_lab::kTestPatternOff);
+  CHECK(settings.log == folder / "faults.jsonl");
+
+  std::ifstream log(folder / "faults.jsonl");
+  for (const Fault& fault : settings.faults) {
+    CHECK(log_line(fault, 1) == next_line(log));
+  }
+  std::string rest;
+  CHECK(!std::getline(log, rest));
 }
 
 void test_the_other_values_of_v0_1_0(const std::filesystem::path& folder) {
@@ -100,7 +126,9 @@ void test_that_every_sample_is_read(const std::filesystem::path& formats) {
   }
   CHECK(
       (files == std::set<std::string>{"v0.1.0/all.yaml", "v0.1.0/faults.jsonl",
-                                      "v0.1.0/line.yaml", "v0.1.0/ramp.yaml"}));
+                                      "v0.1.0/line.yaml", "v0.1.0/ramp.yaml",
+                                      "v0.2.0/faults.jsonl", "v0.2.0/parts.y4m",
+                                      "v0.2.0/video.yaml"}));
 }
 
 }  // namespace
@@ -114,6 +142,7 @@ int main(int argc, char** argv) {
     const std::filesystem::path formats = argv[1];
     test_all_items_of_v0_1_0(formats / "v0.1.0");
     test_the_other_values_of_v0_1_0(formats / "v0.1.0");
+    test_the_new_items_of_v0_2_0(formats / "v0.2.0");
     test_that_every_sample_is_read(formats);
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

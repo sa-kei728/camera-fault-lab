@@ -3,3 +3,5 @@
 # On Windows, a CR in the first line stops a script that WSL2 runs directly.
 *.py text eol=lf
 *.ps1 text eol=crlf
+# A video has pixels that look like the end of a line.
+*.y4m binary

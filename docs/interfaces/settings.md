@@ -139,12 +139,13 @@ These are mistakes:
 The log has one line of JSON for each failure that happened, with the names of the settings file:
 
 ```json
-{"start": 1, "frame": 120, "kind": "drop"}
-{"start": 1, "frame": 200, "kind": "incomplete", "filled": 0.5}
-{"start": 1, "frame": 300, "kind": "stall", "ms": 1500}
-{"start": 1, "frame": 500, "kind": "disconnect"}
+{"format": 1, "start": 1, "frame": 120, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 200, "kind": "incomplete", "filled": 0.5}
+{"format": 1, "start": 1, "frame": 300, "kind": "stall", "ms": 1500}
+{"format": 1, "start": 1, "frame": 500, "kind": "disconnect"}
 ```
 
+- `format` is the number of the format of the log, and is in every line. It is not the version of the camera. Version 0.1.0 wrote no `format`: read such a line as format 1. The other names are the same. When the number is one that your program does not know, do not use the line.
 - `start` is always there, and says which acquisition it was.
 - There is no time in it. With `wait`, the same settings give the same file.
 - A failure that did not happen is not there. So `incomplete` is missing when its image was lost for want of a buffer.
@@ -159,11 +160,11 @@ This stays the same:
 
 - The names, the values, and the limits of the items. A later version may add items and allow more values.
 - What an item means when it is left out.
-- The names and the values in the log. A later version may add names to a line, so a program that reads the log has to skip the names that it does not know.
+- The names and the values in a log of the same `format`. A later version may add names to a line without a new number, so a program that reads the log has to skip the names that it does not know.
 
 This can change in any version:
 
 - The text of the messages on the standard error output.
 - The order of the names in a line of the log, and its spaces. Read it as JSON.
 
-An older version does not read a file with newer items: it says which name it does not know, and does not start. So the file has no number for its format. [D-34](../decisions/D-34.md) (Japanese only) says why.
+An older version does not read a file with newer items: it says which name it does not know, and does not start. So the settings file, unlike the log, has no number for its format. [D-34](../decisions/D-34.md) (Japanese only) says why.

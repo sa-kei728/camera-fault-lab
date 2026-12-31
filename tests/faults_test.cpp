@@ -66,15 +66,18 @@ void test_filled_bytes() {
 
 void test_lines_of_the_log() {
   CHECK(log_line({120, FaultKind::kDrop}, 1) ==
-        R"({"start": 1, "frame": 120, "kind": "drop"})");
-  CHECK(log_line({200, FaultKind::kIncomplete, 0.5, 2}, 2) ==
-        R"({"start": 2, "frame": 200, "kind": "incomplete", "filled": 0.5})");
-  CHECK(log_line({1, FaultKind::kIncomplete, 0, 0}, 3) ==
-        R"({"start": 3, "frame": 1, "kind": "incomplete", "filled": 0})");
-  CHECK(log_line({300, FaultKind::kStall, 0, 0, 1500}, 1) ==
-        R"({"start": 1, "frame": 300, "kind": "stall", "ms": 1500})");
+        R"({"format": 1, "start": 1, "frame": 120, "kind": "drop"})");
+  CHECK(
+      log_line({200, FaultKind::kIncomplete, 0.5, 2}, 2) ==
+      R"({"format": 1, "start": 2, "frame": 200, "kind": "incomplete", "filled": 0.5})");
+  CHECK(
+      log_line({1, FaultKind::kIncomplete, 0, 0}, 3) ==
+      R"({"format": 1, "start": 3, "frame": 1, "kind": "incomplete", "filled": 0})");
+  CHECK(
+      log_line({300, FaultKind::kStall, 0, 0, 1500}, 1) ==
+      R"({"format": 1, "start": 1, "frame": 300, "kind": "stall", "ms": 1500})");
   CHECK(log_line({500, FaultKind::kDisconnect, 0, 1}, 1) ==
-        R"({"start": 1, "frame": 500, "kind": "disconnect"})");
+        R"({"format": 1, "start": 1, "frame": 500, "kind": "disconnect"})");
 }
 
 std::string content(const std::filesystem::path& path) {

@@ -307,9 +307,9 @@ def check_repeated_runs(
         {"frame": 6, "kind": "stall", "ms": STALL_MS},
     ]
     log = [
-        *({"start": 1, **failure} for failure in failures),
-        {"start": 1, "frame": DISCONNECT, "kind": "disconnect"},
-        *({"start": 2, **failure} for failure in failures),
+        *({"format": 1, "start": 1, **failure} for failure in failures),
+        {"format": 1, "start": 1, "frame": DISCONNECT, "kind": "disconnect"},
+        *({"format": 1, "start": 2, **failure} for failure in failures),
     ]
     applications = ["slow"] + ["fast"] * (RUNS - 1)
     with ThreadPoolExecutor(AT_ONCE) as pool:

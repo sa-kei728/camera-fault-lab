@@ -42,6 +42,10 @@ const Fault* find_fault(const std::vector<Fault>& faults, std::uint64_t start,
 // whole image.
 std::size_t filled_bytes(double filled, std::size_t image_bytes);
 
+// The number of the format of the log. A new number says that a program for the
+// old one would misread a line. A line with one more name keeps the number.
+inline constexpr int kLogFormat = 1;
+
 // The line of the log for a failure that happened, as JSON.
 std::string log_line(const Fault& fault, std::uint64_t start);
 

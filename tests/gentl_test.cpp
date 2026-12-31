@@ -577,15 +577,15 @@ void test_failures_and_their_log() {
     CHECK(session.stop_stream() == GC_ERR_SUCCESS);
   }
   CHECK(content(path) ==
-        R"({"start": 1, "frame": 1, "kind": "drop"}
-{"start": 1, "frame": 4, "kind": "drop"}
-{"start": 1, "frame": 5, "kind": "drop"}
-{"start": 1, "frame": 8, "kind": "incomplete", "filled": 0.5}
-{"start": 2, "frame": 1, "kind": "drop"}
-{"start": 2, "frame": 4, "kind": "drop"}
-{"start": 2, "frame": 5, "kind": "drop"}
-{"start": 2, "frame": 7, "kind": "drop"}
-{"start": 2, "frame": 8, "kind": "incomplete", "filled": 0.5}
+        R"({"format": 1, "start": 1, "frame": 1, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 4, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 5, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 8, "kind": "incomplete", "filled": 0.5}
+{"format": 1, "start": 2, "frame": 1, "kind": "drop"}
+{"format": 1, "start": 2, "frame": 4, "kind": "drop"}
+{"format": 1, "start": 2, "frame": 5, "kind": "drop"}
+{"format": 1, "start": 2, "frame": 7, "kind": "drop"}
+{"format": 1, "start": 2, "frame": 8, "kind": "incomplete", "filled": 0.5}
 )");
   Producer::instance().log.close();
   CHECK(std::filesystem::remove(path));
@@ -605,8 +605,8 @@ void test_the_log_goes_on_after_the_library_closes() {
     CHECK(receive_numbers(session, 1) == std::vector<std::uint64_t>{2});
   }
   CHECK(content(path) ==
-        R"({"start": 1, "frame": 1, "kind": "drop"}
-{"start": 2, "frame": 1, "kind": "drop"}
+        R"({"format": 1, "start": 1, "frame": 1, "kind": "drop"}
+{"format": 1, "start": 2, "frame": 1, "kind": "drop"}
 )");
   CHECK(std::filesystem::remove(path));
 }
@@ -989,8 +989,8 @@ void test_wait_goes_on_after_a_stall() {
 
   CHECK(session.waiting_images() == 0);
   CHECK(content(path) ==
-        R"({"start": 1, "frame": 3, "kind": "drop"}
-{"start": 1, "frame": 4, "kind": "stall", "ms": 1500}
+        R"({"format": 1, "start": 1, "frame": 3, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 4, "kind": "stall", "ms": 1500}
 )");
   test_clock_ns += 1'499'999'999;
   CHECK(session.wait(0) == GC_ERR_TIMEOUT);
@@ -1113,8 +1113,8 @@ void test_a_disconnect_and_opening_again() {
     CHECK(session.receive_number() == number);
   }
   CHECK(content(path) ==
-        R"({"start": 1, "frame": 4, "kind": "drop"}
-{"start": 1, "frame": 5, "kind": "disconnect"}
+        R"({"format": 1, "start": 1, "frame": 4, "kind": "drop"}
+{"format": 1, "start": 1, "frame": 5, "kind": "disconnect"}
 )");
   Producer::instance().log.close();
   CHECK(std::filesystem::remove(path));

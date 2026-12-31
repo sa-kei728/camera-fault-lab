@@ -1,0 +1,10 @@
+# The settings of v0.2.0, with the items that v0.1.0 does not have. Do not
+# change this file after the release: it is a sample of a released format.
+camera: {video: parts.y4m, fps: 30}
+pace: wait
+log: faults.jsonl
+faults:
+  - {frame: 31, kind: incomplete, filled: 0.5}
+  - {frame: 55, kind: drop}
+  - {frame: 70, kind: stall, ms: 1500}
+  - {frame: 90, kind: disconnect}
