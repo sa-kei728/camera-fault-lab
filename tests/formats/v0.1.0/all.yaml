@@ -1,0 +1,10 @@
+# The settings of v0.1.0, with every item. Do not change this file: it is a
+# sample of a released format.
+camera: {width: 1280, height: 720, fps: 29.97, pattern: counter}
+pace: wait
+log: faults.jsonl
+faults:
+  - {frame: 120, kind: drop}
+  - {frame: 200, kind: incomplete, filled: 0.5}
+  - {frame: 300, kind: stall, ms: 1500}
+  - {frame: 500, kind: disconnect, start: 1}

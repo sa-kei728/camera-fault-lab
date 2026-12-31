@@ -87,3 +87,19 @@ These functions return `GC_ERR_NOT_IMPLEMENTED`:
 - `DSGetFlowInfo`
 - `DSGetNumBufferSegments`
 - `DSGetBufferSegmentInfo`
+
+## Compatibility
+
+This stays the same in later versions:
+
+- The name of the file, `camera_fault_lab.cti`, and the vendor and the model of the camera.
+- The names, the types, and the values of the features. A later version may add features and values.
+- The numbers and the times of the images, and what each failure looks like to the application.
+
+This can change in any version:
+
+- The text of the error messages.
+- The functions that return `GC_ERR_NOT_IMPLEMENTED`: a later version may have them.
+- The C++ code. Only the `.cti` file is for applications.
+
+Before version 1.0, a version with a new middle number may break this. Its release notes say so.

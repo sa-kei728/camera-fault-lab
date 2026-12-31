@@ -1,0 +1,13 @@
+# The settings of v0.1.0, with the other pattern and one number at two starts.
+# Do not change this file: it is a sample of a released format.
+camera:
+  pattern: line
+pace: realtime
+faults:
+  - frame: 10
+    kind: drop
+    start: 1
+  - frame: 10
+    kind: stall
+    ms: 1
+    start: 2
