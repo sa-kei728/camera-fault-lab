@@ -68,23 +68,23 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
-| VID-01 | `video` in the settings sends the images of a video, with the same pixels | Open: #31 |
-| VID-02 | The video is a Y4M file, 8-bit mono and not interlaced | Open: #31 |
-| VID-03 | The number of the image chooses the image of the video | Open: #31 |
-| VID-04 | The size is fixed to that of the video | Open: #31 |
-| VID-05 | `TestPattern` is fixed to `Off` | Open: #31 |
-| VID-06 | The frame rate comes from the video, unless the settings have one | Open: #31 |
-| VID-07 | The path is relative to the settings file | Open: #31 |
-| VID-08 | `video` together with a size or a pattern is an error | Open: #31 |
-| VID-09 | A video that cannot be used is an error with a reason and the line | Open: #31 |
-| VID-10 | A broken video does not crash the application | Open: #31 |
-| VID-11 | A video that cannot be read any more ends the acquisition with an error | Open: #31 |
-| VID-12 | A longer video does not need more memory | Open: #31 |
-| VID-13 | A video may be larger than 4 GiB | Open: #31 |
-| VID-14 | The four failures work as with the patterns | Open: #31 |
-| VID-15 | Without a video, everything is as in v0.1 | Open: #31 |
-| VID-16 | A sample makes a video and its right answers | Open: #31 |
-| VID-17 | A sample application judges the parts and shows where it differs from the right answers | Open: #31 |
-| VID-18 | When the video ends, it starts again and the number goes on | Open: #31 |
-| VID-19 | The path of the video may have Japanese characters and spaces | Open: #31 |
-| VID-20 | The sample makes the same bytes each time | Open: #31 |
+| VID-01 | `video` in the settings sends the images of a video, with the same pixels | Open: #38 |
+| VID-02 | The video is a Y4M file, 8-bit mono and not interlaced | Open: #38 |
+| VID-03 | The number of the image chooses the image of the video | Open: #38 |
+| VID-04 | The size is fixed to that of the video | Open: #38 |
+| VID-05 | `TestPattern` is fixed to `Off` | Open: #38 |
+| VID-06 | The frame rate comes from the video, unless the settings have one | Open: #38 |
+| VID-07 | The path is relative to the settings file | Open: #38 |
+| VID-08 | `video` together with a size or a pattern is an error | Open: #38 |
+| VID-09 | A video that cannot be used is an error with a reason and the line | Open: #39 |
+| VID-10 | A broken video does not crash the application | Open: #39 |
+| VID-11 | A video that cannot be read any more ends the acquisition with an error | Open: #39 |
+| VID-12 | A longer video does not need more memory | Open: #40 |
+| VID-13 | A video may be larger than 4 GiB | Open: #40 |
+| VID-14 | The four failures work as with the patterns | Open: #41 |
+| VID-15 | Without a video, everything is as in v0.1 | Open: #38 |
+| VID-16 | A sample makes a video and its right answers | Open: #41 |
+| VID-17 | A sample application judges the parts and shows where it differs from the right answers | Open: #41 |
+| VID-18 | When the video ends, it starts again and the number goes on | Open: #38 |
+| VID-19 | The path of the video may have Japanese characters and spaces | Open: #38 |
+| VID-20 | The sample makes the same bytes each time | Open: #41 |
