@@ -64,7 +64,7 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | PUB-02 | The README claims no conformance and no connection with the EMVA | The [README](../README.md) says so in its overview. It is read again before the release |
 | PUB-03 | What is delivered has the license of yaml-cpp | `test_package.py` looks into the zip file that `scripts/package.py` makes |
 
-## Playback of a video (v0.2, a draft)
+## Playback of a video (v0.2)
 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
