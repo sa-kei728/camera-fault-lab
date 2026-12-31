@@ -4,10 +4,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "camera/limits.h"
 #include "camera/registers.h"
+#include "camera/video.h"
 
 namespace fault_lab {
 
@@ -37,6 +39,9 @@ struct CameraSettings {
   std::uint32_t height = 480;
   double frame_rate = 30;
   std::uint32_t test_pattern = kTestPatternHorizontalRampMoving;
+  // Without one, the camera draws the test pattern. With one, the size is that
+  // of the video, and cannot change.
+  std::shared_ptr<Video> video{};
 };
 
 class Camera {
@@ -64,7 +69,8 @@ class Camera {
   // number, when nothing holds the camera up.
   std::uint64_t time_of(std::uint64_t number) const;
 
-  // Writes payload_size() bytes: the image that TestPattern asks for.
+  // Writes payload_size() bytes: the image of the video, which begins again
+  // after its end, or the one that TestPattern asks for. Numbers begin at 1.
   void render(std::uint64_t number, std::uint8_t* out) const;
 
   const std::string& description() const { return description_; }
@@ -74,6 +80,9 @@ class Camera {
   Access write_integer(Register target, std::uint32_t value);
   bool is_locked(Register target) const;
 
+  std::shared_ptr<Video> video_;
+  IntegerRange width_range_;
+  IntegerRange height_range_;
   std::string description_;
   double exposure_time_ = 10'000;
   double frame_rate_;

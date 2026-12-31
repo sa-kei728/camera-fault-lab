@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <thread>
 #include <utility>
@@ -248,6 +249,29 @@ void test_a_mistake_in_the_settings() {
   CHECK(std::string(text) == "s.yaml:2: a reason");
   Producer::instance().load_settings = quiet_settings;
   const Session session;
+}
+
+// Windows cannot replace or delete a video that is still open.
+void test_the_library_closes_the_video() {
+  const auto file =
+      std::filesystem::temp_directory_path() / "camera_fault_lab_gentl.y4m";
+  std::ofstream(file, std::ios::binary)
+      << "YUV4MPEG2 W64 H64 F25:1 Cmono\nFRAME\n"
+      << std::string(std::size_t{64} * 64, 'a');
+  std::weak_ptr<fault_lab::Video> video;
+  Producer::instance().load_settings = [&] {
+    Settings settings = quiet_settings();
+    settings.camera.video = std::make_shared<fault_lab::Video>(file);
+    video = settings.camera.video;
+    return settings;
+  };
+  {
+    const Session session;
+    CHECK(!video.expired());
+  }
+  CHECK(video.expired());
+  Producer::instance().load_settings = quiet_settings;
+  std::filesystem::remove(file);
 }
 
 void test_second_open_is_refused() {
@@ -1241,6 +1265,7 @@ int main() {
   test_before_init();
   test_last_error();
   test_a_mistake_in_the_settings();
+  test_the_library_closes_the_video();
   test_second_open_is_refused();
   test_wrong_handles();
   test_lists_and_names();

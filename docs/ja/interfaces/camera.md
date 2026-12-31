@@ -17,14 +17,14 @@
 | `DeviceVendorName` | 文字列 | 読み取り | `CameraFaultLab` |
 | `DeviceModelName` | 文字列 | 読み取り | `FaultLabCamera` |
 | `DeviceSerialNumber` | 文字列 | 読み取り | `0` |
-| `Width` | 整数 | 読み書き (停止中) | 64〜4096、8刻み。最初は640 |
-| `Height` | 整数 | 読み書き (停止中) | 64〜4096、2刻み。最初は480 |
+| `Width` | 整数 | 読み書き (停止中) | 64〜4096、8刻み。最初は640。[動画](settings.md#動画)のときは固定 |
+| `Height` | 整数 | 読み書き (停止中) | 64〜4096、2刻み。最初は480。動画のときは固定 |
 | `PixelFormat` | 列挙 | 読み書き (停止中) | `Mono8` だけ |
-| `TestPattern` | 列挙 | 読み書き (停止中) | 最初は `GreyHorizontalRampMoving`。ほかに `VerticalLineMoving` と `FrameCounter`: [模様](#模様) |
+| `TestPattern` | 列挙 | 読み書き (停止中) | 最初は `GreyHorizontalRampMoving`。ほかに `VerticalLineMoving` と `FrameCounter`: [模様](#模様)。動画のときは `Off` だけ |
 | `AcquisitionMode` | 列挙 | 読み書き (停止中) | `Continuous` だけ |
 | `AcquisitionStart` | コマンド | 1を書く | |
 | `AcquisitionStop` | コマンド | 1を書く | |
-| `AcquisitionFrameRate` | 小数 | 読み書き (停止中) | 1〜1000 Hz。最初は30。画像の[時刻](#時刻)を決める |
+| `AcquisitionFrameRate` | 小数 | 読み書き (停止中) | 1〜1000 Hz。最初は30か、動画の値。画像の[時刻](#時刻)を決める |
 | `ExposureTime` | 小数 | 読み書き | 1〜1000000 µs。最初は10000。値を持つだけで、画像と時刻には影響しない |
 | `PayloadSize` | 整数 | 読み取り | 1枚のバイト数。幅×高さ |
 | `TLParamsLocked` | 整数 | 読み書き | 0か1。最初は0 |
@@ -38,7 +38,7 @@
 ## 画像
 
 - 番号は、撮影を開始するたびに1から始まり、1ずつ増えます。アプリは、バッファのフレームIDとして読みます。
-- 画素の値は、模様、大きさ、番号だけで決まります。
+- 画素の値は、模様、大きさ、番号だけで決まります。設定ファイルに[動画](settings.md#動画)があるときは、動画の画素です。
 - 画像は、ストリームとカメラの両方が開始すると来ます。1枚ずつをいつ作るかは、設定ファイルの[進み方](settings.md#進み方)で決まります。
 - 初期値の `realtime` では、キューにバッファがないと画像が抜けます。`STREAM_INFO_NUM_UNDERRUN` が、その枚数を数えます。
 - `wait` では、バッファがキューにあるとき、アプリが画像を待つと1枚作ります。フレームレートによる待ちはなく、`STREAM_INFO_NUM_UNDERRUN` は0のままです。

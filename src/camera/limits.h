@@ -70,6 +70,7 @@ constexpr std::uint32_t kAcquisitionModeContinuous = 0;
 constexpr std::uint32_t kTestPatternHorizontalRampMoving = 0;
 constexpr std::uint32_t kTestPatternVerticalLineMoving = 1;
 constexpr std::uint32_t kTestPatternFrameCounter = 2;
+constexpr std::uint32_t kTestPatternOff = 3;
 
 constexpr Choices<1> kPixelFormats = {{{{"Mono8", kPixelFormatMono8}}}};
 constexpr Choices<1> kAcquisitionModes = {
@@ -78,5 +79,7 @@ constexpr Choices<3> kTestPatterns = {
     {{{"GreyHorizontalRampMoving", kTestPatternHorizontalRampMoving},
       {"VerticalLineMoving", kTestPatternVerticalLineMoving},
       {"FrameCounter", kTestPatternFrameCounter}}}};
+// With a video, there is no pattern to choose.
+constexpr Choices<1> kTestPatternsOfVideo = {{{{"Off", kTestPatternOff}}}};
 
 }  // namespace fault_lab

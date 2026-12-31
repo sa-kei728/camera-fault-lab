@@ -49,10 +49,20 @@ Access accept_only(std::uint32_t choice, std::uint32_t value) {
   return value == choice ? Access::kOk : Access::kInvalidValue;
 }
 
+// The range of a size. The pixels of a video have only one.
+IntegerRange range_of(const IntegerRange& all, std::uint32_t size,
+                      const CameraSettings& settings) {
+  return settings.video ? IntegerRange{size, size, all.step} : all;
+}
+
 }  // namespace
 
 Camera::Camera(const CameraSettings& settings)
-    : description_(make_description()),
+    : video_(settings.video),
+      width_range_(range_of(kWidthRange, settings.width, settings)),
+      height_range_(range_of(kHeightRange, settings.height, settings)),
+      description_(
+          make_description(width_range_, height_range_, video_ != nullptr)),
       frame_rate_(settings.frame_rate),
       width_(settings.width),
       height_(settings.height),
@@ -123,15 +133,16 @@ Access Camera::write_float(Register target, double value) {
 Access Camera::write_integer(Register target, std::uint32_t value) {
   switch (target) {
     case Register::kWidth:
-      return store(kWidthRange, value, width_);
+      return store(width_range_, value, width_);
     case Register::kHeight:
-      return store(kHeightRange, value, height_);
+      return store(height_range_, value, height_);
     case Register::kPixelFormat:
       return accept_only(kPixelFormatMono8, value);
     case Register::kPayloadSize:
       return Access::kNotWritable;
     case Register::kTestPattern:
-      return store(kTestPatterns, value, test_pattern_);
+      return video_ ? accept_only(kTestPatternOff, value)
+                    : store(kTestPatterns, value, test_pattern_);
     case Register::kAcquisitionMode:
       return accept_only(kAcquisitionModeContinuous, value);
     case Register::kAcquisitionStart:
@@ -159,6 +170,10 @@ std::uint64_t Camera::time_of(std::uint64_t number) const {
 }
 
 void Camera::render(std::uint64_t number, std::uint8_t* out) const {
+  if (video_) {
+    video_->read((number - 1) % video_->count(), out);
+    return;
+  }
   const Image image = {width_, height_, out};
   switch (test_pattern_) {
     case kTestPatternVerticalLineMoving:

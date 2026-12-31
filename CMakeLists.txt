@@ -47,7 +47,8 @@ add_library(camera STATIC
   src/camera/fault_log.cpp
   src/camera/faults.cpp
   src/camera/pattern.cpp
-  src/camera/settings.cpp)
+  src/camera/settings.cpp
+  src/camera/video.cpp)
 target_include_directories(camera PUBLIC src)
 target_link_libraries(camera PRIVATE yaml-cpp::yaml-cpp)
 
@@ -87,6 +88,10 @@ add_test(NAME faults COMMAND faults_test)
 add_executable(settings_test tests/settings_test.cpp)
 target_link_libraries(settings_test PRIVATE camera)
 add_test(NAME settings COMMAND settings_test)
+
+add_executable(video_test tests/video_test.cpp)
+target_link_libraries(video_test PRIVATE camera)
+add_test(NAME video COMMAND video_test)
 
 add_executable(formats_test tests/formats_test.cpp)
 target_link_libraries(formats_test PRIVATE camera)

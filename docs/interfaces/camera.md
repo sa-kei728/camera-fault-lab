@@ -17,14 +17,14 @@ The names and the types follow the SFNC.
 | `DeviceVendorName` | string | read | `CameraFaultLab` |
 | `DeviceModelName` | string | read | `FaultLabCamera` |
 | `DeviceSerialNumber` | string | read | `0` |
-| `Width` | integer | read, write when stopped | 64 to 4096 in steps of 8, 640 at first |
-| `Height` | integer | read, write when stopped | 64 to 4096 in steps of 2, 480 at first |
+| `Width` | integer | read, write when stopped | 64 to 4096 in steps of 8, 640 at first. Fixed with [a video](settings.md#a-video) |
+| `Height` | integer | read, write when stopped | 64 to 4096 in steps of 2, 480 at first. Fixed with a video |
 | `PixelFormat` | enumeration | read, write when stopped | only `Mono8` |
-| `TestPattern` | enumeration | read, write when stopped | `GreyHorizontalRampMoving` at first, `VerticalLineMoving`, or `FrameCounter`: [the patterns](#the-patterns) |
+| `TestPattern` | enumeration | read, write when stopped | `GreyHorizontalRampMoving` at first, `VerticalLineMoving`, or `FrameCounter`: [the patterns](#the-patterns). Only `Off` with a video |
 | `AcquisitionMode` | enumeration | read, write when stopped | only `Continuous` |
 | `AcquisitionStart` | command | write 1 | |
 | `AcquisitionStop` | command | write 1 | |
-| `AcquisitionFrameRate` | float | read, write when stopped | 1 to 1000 Hz, 30 at first. It decides [the time](#the-time) of each image |
+| `AcquisitionFrameRate` | float | read, write when stopped | 1 to 1000 Hz, 30 or that of the video at first. It decides [the time](#the-time) of each image |
 | `ExposureTime` | float | read and write | 1 to 1000000 µs, 10000 at first. The camera only keeps the value, and the images and their times stay the same |
 | `PayloadSize` | integer | read | bytes of one image: width × height |
 | `TLParamsLocked` | integer | read and write | 0 or 1, 0 at first |
@@ -38,7 +38,7 @@ The registers are little endian. An integer is unsigned and 4 bytes long, and a 
 ## Images
 
 - The numbers start at 1 at each start of the acquisition, and go up by 1. An application reads them as the frame ID of the buffer.
-- The pixels depend only on the pattern, the size, and the number.
+- The pixels depend only on the pattern, the size, and the number. With [a video](settings.md#a-video) in the settings file, they are those of the video.
 - Images come when the stream and the camera have both started. [The pace](settings.md#pace) in the settings file says when each one is made.
 - With `realtime`, which is the pace at first, an image is lost when no buffer is in the queue. `STREAM_INFO_NUM_UNDERRUN` counts these images.
 - With `wait`, an image is made when the application waits for it and a buffer is in the queue. No frame rate holds it back, and `STREAM_INFO_NUM_UNDERRUN` stays 0.
