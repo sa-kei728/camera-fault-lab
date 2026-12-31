@@ -13,18 +13,18 @@ A real camera rarely fails at the moment you want, so the error handling of a ca
 - **stall:** no image arrives for a set time.
 - **disconnect:** the camera stops answering.
 
-**Status:** the requirements of the first version (v0.1) are settled, and the camera can be used from an application: its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set, and [a settings file](docs/interfaces/settings.md) says which images fail. [Two recorders](samples/) show why a dropped image matters. The next version (v0.2) also [plays a video](docs/interfaces/settings.md), and `main` has this already. The files of each version are in the [releases](https://github.com/sa-kei728/camera-fault-lab/releases), and the work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
+**Status:** the camera can be used from an application. It sends a test pattern or [plays a video](docs/interfaces/settings.md). Its [features](docs/interfaces/camera.md), such as the size of the images, can be read and set, and [a settings file](docs/interfaces/settings.md) says which images fail. [The sample applications](samples/) show why a failure matters. The files of each version are in the [releases](https://github.com/sa-kei728/camera-fault-lab/releases), and the work is in the [issues](https://github.com/sa-kei728/camera-fault-lab/issues).
 
 This project does not claim to conform to GenICam, and has no connection with the EMVA. The standards and `GenTL.h` are not in this repository, and must not be added to it.
 
 ### Scope
 
-The camera makes monochrome images of 8 bits (`Mono8`) with a test pattern, for 64-bit applications on Linux and Windows that load a GenTL producer. The CI tests it with [Harvester](https://github.com/genicam/harvesters). The camera leaves these things out:
+The camera makes monochrome images of 8 bits (`Mono8`) with a test pattern or from a video, for 64-bit applications on Linux and Windows that load a GenTL producer. The CI tests it with [Harvester](https://github.com/genicam/harvesters). The camera leaves these things out:
 
 - **Other processes:** each application gets a camera of its own. So two applications can open it at the same time, which a real camera refuses.
 - **The connection:** packets that are sent again, IP addresses, and a lack of bandwidth.
 - **Plugging and unplugging:** after a disconnect, the camera stays in the list.
-- **Videos with color or compression:** the camera plays only uncompressed gray videos (Y4M, `Cmono`), and version 0.1.0 plays none.
+- **Videos with color or compression:** the camera plays only uncompressed gray videos (Y4M, `Cmono`).
 
 ## Getting Started
 
@@ -73,7 +73,7 @@ The first command reports a success. The second one says that image 10 is missin
 
 ### Judge the parts of a video
 
-This needs the source of `main`, because version 0.1.0 plays no video. A script makes a video of ten parts on a belt, with the right answers. An application counts the parts, and finds the bad ones. The camera sends the video, first without failures, then with two:
+A script makes a video of ten parts on a belt, with the right answers. An application counts the parts, and finds the bad ones. The camera sends the video, first without failures, then with two:
 
 ```sh
 .venv/bin/python samples/make_parts.py build/parts

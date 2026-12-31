@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.25)
 # No DLL of Visual C++ is needed next to the .cti file.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(camera_fault_lab VERSION 0.1.0 LANGUAGES CXX)
+project(camera_fault_lab VERSION 0.2.0 LANGUAGES CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Only 64 bits are supported.")

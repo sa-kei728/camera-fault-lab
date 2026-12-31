@@ -17,7 +17,7 @@ namespace fault_lab {
 constexpr const char* kVendor = "CameraFaultLab";
 constexpr const char* kModel = "FaultLabCamera";
 constexpr const char* kSerialNumber = "0";
-constexpr const char* kCameraVersion = "0.1.0";
+constexpr const char* kCameraVersion = "0.2.0";
 
 // The name of the port in the description.
 constexpr const char* kPortName = "Device";
