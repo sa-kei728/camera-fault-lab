@@ -124,6 +124,7 @@ void Producer::close_stream() {
 
 void Producer::unregister_event() {
   stream.event_registered = false;
+  ++unregistrations;
   stream.kills = 0;
   discard(stream.output);
   changed.notify_all();

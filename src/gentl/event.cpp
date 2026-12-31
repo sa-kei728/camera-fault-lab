@@ -24,27 +24,31 @@ void require_new_buffer(const Producer& producer, EVENTSRC_HANDLE source,
   }
 }
 
-void throw_if_cancelled(Stream& stream) {
-  if (!stream.event_registered) {
+// The number is that of Producer::unregistrations when the wait began.
+void throw_if_cancelled(Producer& producer, std::uint64_t unregistrations) {
+  if (producer.unregistrations != unregistrations) {
     throw Failure(GC_ERR_ABORT, "the event was unregistered");
   }
-  if (stream.kills > 0) {
-    --stream.kills;
+  if (producer.stream.kills > 0) {
+    --producer.stream.kills;
     throw Failure(GC_ERR_ABORT, "EventKill ended the wait");
   }
 }
 
-[[noreturn]] void throw_timeout(Stream& stream) {
-  throw_if_cancelled(stream);
+[[noreturn]] void throw_timeout(Producer& producer,
+                                std::uint64_t unregistrations) {
+  throw_if_cancelled(producer, unregistrations);
   throw Failure(GC_ERR_TIMEOUT, "no image arrived in time");
 }
 
 // Returns when an image is ready, and throws when the wait ends without one.
 void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
                     std::uint64_t timeout_ms) {
+  const std::uint64_t unregistrations = producer.unregistrations;
   const auto has_ended = [&] {
-    return !producer.stream.event_registered || producer.stream.kills > 0 ||
-           producer.images_ready() > 0 || !producer.camera_answers();
+    return producer.unregistrations != unregistrations ||
+           producer.stream.kills > 0 || producer.images_ready() > 0 ||
+           !producer.camera_answers();
   };
   // A stall can begin here. It has to begin before the time of this wait does:
   // then a stall that is as long as the wait always ends in time.
@@ -61,7 +65,7 @@ void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
       left = start + timeout - Clock::now();
     }
     if (left <= std::chrono::nanoseconds::zero()) {
-      throw_timeout(producer.stream);
+      throw_timeout(producer, unregistrations);
     }
     const std::chrono::nanoseconds next =
         producer.until_next_image().value_or(kLongestWait);
@@ -69,12 +73,12 @@ void wait_for_image(Producer& producer, std::unique_lock<std::mutex>& lock,
         producer.changed.wait_for(lock, std::min(left, next));
     // Not even when the computer woke up so late that the image is there now.
     if (next > left && status == std::cv_status::timeout) {
-      throw_timeout(producer.stream);
+      throw_timeout(producer, unregistrations);
     }
     producer.catch_up();
     ended = has_ended();
   }
-  throw_if_cancelled(producer.stream);
+  throw_if_cancelled(producer, unregistrations);
   require_answer(producer);
 }
 

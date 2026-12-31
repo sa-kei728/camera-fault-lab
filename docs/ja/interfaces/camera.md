@@ -62,7 +62,7 @@
 
 - すでに開いているものを開くと、`GC_ERR_RESOURCE_IN_USE` を返します。
 - 登録したバッファが `PayloadSize` より小さいと、`DSStartAcquisition` が `GC_ERR_BUFFER_TOO_SMALL` を返します。
-- `EventGetData` は、時間内に画像が来ないと `GC_ERR_TIMEOUT`、`EventKill` の後は `GC_ERR_ABORT` を返します。
+- `EventGetData` は、時間内に画像が来ないと `GC_ERR_TIMEOUT`、`EventKill` の後と、待っている間にイベントの登録が解除されたときは `GC_ERR_ABORT` を返します。すぐに登録し直しても同じです。
 - 登録できるイベントは、新しいバッファの知らせだけです。ほかは `GC_ERR_NOT_IMPLEMENTED` を返します。
 - 範囲の外の値や、刻みに合わない値を書くと、`GC_ERR_INVALID_VALUE` を返します。
 - 撮影中に変えられない機能に撮影中に書くと、`GC_ERR_ACCESS_DENIED` を返します。
