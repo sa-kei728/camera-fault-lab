@@ -4,7 +4,7 @@
 
 ## Project
 
-camera-fault-lab is a virtual camera for testing how camera applications handle errors. It is a GenTL producer (a `.cti` file) that causes four kinds of failures (drop, incomplete, stall, disconnect) at the image numbers in a settings file, the same way every time. `docs/requirements.md` says what to build, and the user has agreed to it. `src/camera/` is the camera, and `src/gentl/` connects it to GenTL. Version 0.1.0 is released, and the open issues say what comes next.
+camera-fault-lab is a virtual camera for testing how camera applications handle errors. It is a GenTL producer (a `.cti` file) that causes four kinds of failures (drop, incomplete, stall, disconnect) at the image numbers in a settings file, the same way every time. `docs/requirements.md` says what to build, and the user has agreed to it. `src/camera/` is the camera, and `src/gentl/` connects it to GenTL. Version 0.2.0 is released, and the open issues say what comes next.
 
 Keep everything here fit for a public repository, also in commits, issues, and pull requests: no personal data, no information about an employer, no names of private projects, and no links that only the owner can open.
 
