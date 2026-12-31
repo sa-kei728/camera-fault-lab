@@ -82,7 +82,7 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 | VID-12 | A longer video does not need more memory | `check_memory` in `test_long_video.py` |
 | VID-13 | A video may be larger than 4 GiB | `check_large_file` in `test_long_video.py` |
 | VID-14 | The four failures work as with the patterns | `check_failures_of_video` in `test_video_failures.py`, with 10 runs |
-| VID-15 | Without a video, everything is as in v0.1 | The tests of version 0.1 pass without a change |
+| VID-15 | Without a video, everything is as in v0.1 | The tests of version 0.1 pass. Only `format` was added to the lines of the log that `test_settings.py`, `test_failures.py`, `faults_test.cpp`, and `gentl_test.cpp` expect |
 | VID-16 | A sample makes a video and its right answers | `check_right_results` in `test_parts.py` |
 | VID-17 | A sample application judges the parts and shows where it differs from the right answers | `check_right_results` and `check_wrong_results` in `test_parts.py` |
 | VID-18 | When the video ends, it starts again and the number goes on | `check_video` gets 200 images of a video with 90 |
