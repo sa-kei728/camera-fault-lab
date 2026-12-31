@@ -1,6 +1,6 @@
-"""What recorder_before.py and recorder_after.py share.
+"""What the samples share: the start of the camera, and a writer of videos.
 
-The video is a Y4M file: uncompressed, and simple enough to write by hand.
+The writer makes a Y4M file: uncompressed, and simple enough to write by hand.
 """
 
 import argparse
