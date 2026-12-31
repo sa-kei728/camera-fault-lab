@@ -6,6 +6,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #include "camera/limits.h"
@@ -19,8 +20,8 @@ using Path = std::filesystem::path;
 // file without a line end would be read into memory as a whole.
 constexpr std::size_t kMaxLineBytes = 256;
 
-const std::string kSignature = "YUV4MPEG2";
-const std::string kImageMark = "FRAME";
+constexpr std::string_view kSignature = "YUV4MPEG2";
+constexpr std::string_view kImageMark = "FRAME";
 
 std::ifstream open(const Path& file) {
   std::error_code error;
@@ -63,7 +64,7 @@ std::optional<std::string> line_at(std::ifstream& stream, std::uint64_t start) {
 }
 
 // Whether the line is this word, alone or with parameters after it.
-bool begins_with_word(const std::string& line, const std::string& word) {
+bool begins_with_word(const std::string& line, std::string_view word) {
   return line.compare(0, word.size(), word) == 0 &&
          (line.size() == word.size() || line[word.size()] == ' ');
 }

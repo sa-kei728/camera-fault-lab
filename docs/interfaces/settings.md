@@ -78,7 +78,7 @@ The video is a file in the format Y4M (YUV4MPEG2), which has no compression:
 - The size and the frame rate are inside the limits above. The frame rate is a fraction, such as `F30:1`. A video without one does not work, even when the settings have `fps`.
 - The first line, and the line before each image, have at most 256 bytes with the end of the line.
 
-The camera reads through the whole video at `GCInitLib`, and keeps the file open. Do not change the file while an application uses the camera.
+The camera reads through the whole video at `GCInitLib`, and keeps the file open until `GCCloseLib`. Do not change the file while an application uses the camera.
 
 ### Pace
 

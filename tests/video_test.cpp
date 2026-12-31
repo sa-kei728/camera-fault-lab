@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "camera/camera.h"
@@ -29,7 +30,7 @@ using Path = std::filesystem::path;
 
 constexpr std::uint32_t kWidth = 72;
 constexpr std::uint32_t kHeight = 66;
-const std::string kHeader = "YUV4MPEG2 W72 H66 F25:1 Ip A1:1 Cmono";
+constexpr std::string_view kHeader = "YUV4MPEG2 W72 H66 F25:1 Ip A1:1 Cmono";
 
 // Empty, and gone at the end.
 class Folder {
@@ -62,13 +63,13 @@ class Folder {
 std::string pixels_of(std::uint32_t index) {
   std::string pixels(std::size_t{kWidth} * kHeight, '\0');
   for (std::size_t i = 0; i < pixels.size(); ++i) {
-    pixels[i] = static_cast<char>((i * 7 + index * 31) % 256);
+    pixels[i] = static_cast<char>((i * 7 + std::size_t{index} * 31) % 256);
   }
   return pixels;
 }
 
 std::string video_of(std::uint32_t count) {
-  std::string bytes = kHeader + "\n";
+  std::string bytes = std::string(kHeader) + "\n";
   for (std::uint32_t i = 0; i < count; ++i) {
     // The parameters make the distances between the images uneven.
     bytes += (i % 2 == 0 ? "FRAME\n" : "FRAME Ip Xeven\n") + pixels_of(i);
@@ -176,8 +177,8 @@ void test_files_that_do_not_work() {
   CHECK(refused(folder.path(), "this is not a file"));
   CHECK(refused(folder.write("a.y4m", ""), other));
   CHECK(refused(folder.write("a.y4m", "YUV4MPEG W72\n"), other));
-  CHECK(refused(folder.write("a.y4m", "YUV4MPEG2" + std::string(1 << 20, ' ')),
-                other));
+  CHECK(refused(
+      folder.write("a.y4m", "YUV4MPEG2" + std::string(1U << 20U, ' ')), other));
   CHECK(refused(folder.write("a.y4m", video_of(0)), "the video has no images"));
 
   const std::string whole = video_of(2);
@@ -194,7 +195,7 @@ void test_files_that_do_not_work() {
 
 void test_a_header_that_ends_anywhere() {
   const Folder folder;
-  const std::string whole = kHeader + "\nFRAME\n";
+  const std::string whole = std::string(kHeader) + "\nFRAME\n";
   for (std::size_t size = 0; size < whole.size(); ++size) {
     const Path file = folder.write("a.y4m", whole.substr(0, size));
     bool is_refused = false;

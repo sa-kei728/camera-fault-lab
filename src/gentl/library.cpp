@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <utility>
 
 #include "gentl/call.h"
 #include "gentl/producer.h"
@@ -65,12 +66,13 @@ void require_interface_id(const char* id) {
 // error, too.
 void begin(Producer& producer) {
   try {
-    producer.settings = producer.load_settings();
-    const std::filesystem::path& log = producer.settings.log;
+    Settings settings = producer.load_settings();
+    const std::filesystem::path& log = settings.log;
     if (!log.empty() && !producer.log.open(log)) {
-      throw SettingsError(producer.settings.log_place +
-                          ": cannot write the log " + log.u8string());
+      throw SettingsError(settings.log_place + ": cannot write the log " +
+                          log.u8string());
     }
+    producer.settings = std::move(settings);
   } catch (const SettingsError& error) {
     std::cerr << kSystemId << ": " << error.what() << '\n';
     throw;
@@ -115,6 +117,7 @@ GC_ERROR GC_CALLTYPE GenTL::GCCloseLib() {
   return locked([](Producer& producer, auto&) {
     producer.close_system();
     producer.log.close();
+    producer.settings = Settings{};  // closes the video, too
     producer.initialized = false;
   });
 }

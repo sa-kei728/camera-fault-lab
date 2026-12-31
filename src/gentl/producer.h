@@ -100,7 +100,7 @@ class Producer {
   Stream stream;
   std::unique_ptr<Camera> camera;  // from opening the device to closing it
   bool disconnected = false;       // only opening the device again helps
-  Settings settings;               // from GCInitLib on
+  Settings settings;               // from GCInitLib to GCCloseLib
   FaultLog log;
   // The acquisitions since the library was loaded. Closing it keeps the count.
   std::uint64_t starts = 0;
