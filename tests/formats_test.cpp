@@ -1,5 +1,5 @@
-// Tests that this version reads the settings files of the released versions with
-// the same meaning, and that the log still has the lines that they wrote.
+// Tests that this version reads the settings files of the released versions
+// with the same meaning, and that the log still has the lines that they wrote.
 // docs/interfaces/settings.md says what is covered.
 //
 // Do not change the samples in tests/formats/. When a release has new items,
@@ -74,11 +74,12 @@ void test_the_other_values_of_v0_1_0(const std::filesystem::path& folder) {
   CHECK(line.camera.test_pattern == fault_lab::kTestPatternVerticalLineMoving);
   CHECK(line.pace == Pace::kRealtime);
   CHECK(line.log.empty());
-  CHECK(same(line.faults, {{10, FaultKind::kDrop, 0, 1},
-                           {10, FaultKind::kStall, 0, 2, 1}}));
+  CHECK(same(line.faults,
+             {{10, FaultKind::kDrop, 0, 1}, {10, FaultKind::kStall, 0, 2, 1}}));
 
   const Settings ramp = load_settings(folder / "ramp.yaml");
-  CHECK(ramp.camera.test_pattern == fault_lab::kTestPatternHorizontalRampMoving);
+  CHECK(ramp.camera.test_pattern ==
+        fault_lab::kTestPatternHorizontalRampMoving);
   // What a file does not say keeps its value, too.
   CHECK(ramp.camera.width == 640);
   CHECK(ramp.camera.height == 480);
@@ -97,9 +98,9 @@ void test_that_every_sample_is_read(const std::filesystem::path& formats) {
       files.insert(entry.path().lexically_relative(formats).generic_string());
     }
   }
-  CHECK((files == std::set<std::string>{
-                      "v0.1.0/all.yaml", "v0.1.0/faults.jsonl",
-                      "v0.1.0/line.yaml", "v0.1.0/ramp.yaml"}));
+  CHECK(
+      (files == std::set<std::string>{"v0.1.0/all.yaml", "v0.1.0/faults.jsonl",
+                                      "v0.1.0/line.yaml", "v0.1.0/ramp.yaml"}));
 }
 
 }  // namespace
