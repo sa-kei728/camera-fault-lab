@@ -932,7 +932,7 @@ void test_waiting_ends() {
   CHECK(closed == GC_ERR_ABORT || closed == GC_ERR_INVALID_HANDLE);
 }
 
-// Set by the clock below, which only the thread that waits can reach.
+// Set when the thread that waits reads the clock below.
 std::atomic<bool> has_begun_to_wait{false};
 thread_local bool is_the_one_that_waits = false;
 
