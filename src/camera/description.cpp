@@ -160,17 +160,24 @@ void add_string(std::ostream& xml, const char* name, const char* visibility,
 
 }  // namespace
 
-std::string make_description() {
+std::string make_description(const IntegerRange& width,
+                             const IntegerRange& height, bool has_video) {
   std::ostringstream xml;
   xml << std::setprecision(10);  // enough to write each limit in full
   xml << kHead << kModel << "\" VendorName=\"" << kVendor << kAfterNames;
   add_string(xml, "DeviceVendorName", "Beginner", kVendor);
   add_string(xml, "DeviceModelName", "Beginner", kModel);
   add_string(xml, "DeviceSerialNumber", "Expert", kSerialNumber);
-  add_integer(xml, {"Width", Register::kWidth}, kWidthRange);
-  add_integer(xml, {"Height", Register::kHeight}, kHeightRange);
+  add_integer(xml, {"Width", Register::kWidth}, width);
+  add_integer(xml, {"Height", Register::kHeight}, height);
   add_enumeration(xml, {"PixelFormat", Register::kPixelFormat}, kPixelFormats);
-  add_enumeration(xml, {"TestPattern", Register::kTestPattern}, kTestPatterns);
+  if (has_video) {
+    add_enumeration(xml, {"TestPattern", Register::kTestPattern},
+                    kTestPatternsOfVideo);
+  } else {
+    add_enumeration(xml, {"TestPattern", Register::kTestPattern},
+                    kTestPatterns);
+  }
   add_enumeration(xml, {"AcquisitionMode", Register::kAcquisitionMode},
                   kAcquisitionModes);
   add_command(xml, {"AcquisitionStart", Register::kAcquisitionStart});

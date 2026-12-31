@@ -68,23 +68,23 @@ The tests with names that begin with `check` use a settings file and Harvester. 
 
 | ID | Requirement | Tests and records |
 | --- | --- | --- |
-| VID-01 | `video` in the settings sends the images of a video, with the same pixels | Open: #38 |
-| VID-02 | The video is a Y4M file, 8-bit mono and not interlaced | Open: #38 |
-| VID-03 | The number of the image chooses the image of the video | Open: #38 |
-| VID-04 | The size is fixed to that of the video | Open: #38 |
-| VID-05 | `TestPattern` is fixed to `Off` | Open: #38 |
-| VID-06 | The frame rate comes from the video, unless the settings have one | Open: #38 |
-| VID-07 | The path is relative to the settings file | Open: #38 |
-| VID-08 | `video` together with a size or a pattern is an error | Open: #38 |
+| VID-01 | `video` in the settings sends the images of a video, with the same pixels | `check_video` compares every pixel of 90 images; `test_every_image_is_as_in_the_file` |
+| VID-02 | The video is a Y4M file, 8-bit mono and not interlaced | `test_headers_that_work`, `test_headers_that_do_not_work`; `check_mistakes` in `test_video.py` with Harvester |
+| VID-03 | The number of the image chooses the image of the video | `check_video`, also in a second acquisition; `test_the_camera_sends_the_video` |
+| VID-04 | The size is fixed to that of the video | `check_fixed_features`, `test_the_camera_sends_the_video` |
+| VID-05 | `TestPattern` is fixed to `Off` | `check_fixed_features`; `check_schema` checks the description XML with a video |
+| VID-06 | The frame rate comes from the video, unless the settings have one | `check_video` and `check_frame_rate` compare the feature and the times |
+| VID-07 | The path is relative to the settings file | `check_video` starts in another folder than that of the settings file |
+| VID-08 | `video` together with a size or a pattern is an error | `check_mistakes` in `test_video.py`, `test_the_settings_can_change_only_the_frame_rate` |
 | VID-09 | A video that cannot be used is an error with a reason and the line | Open: #39 |
 | VID-10 | A broken video does not crash the application | Open: #39 |
 | VID-11 | A video that cannot be read any more ends the acquisition with an error | Open: #39 |
 | VID-12 | A longer video does not need more memory | Open: #40 |
 | VID-13 | A video may be larger than 4 GiB | Open: #40 |
 | VID-14 | The four failures work as with the patterns | Open: #41 |
-| VID-15 | Without a video, everything is as in v0.1 | Open: #38 |
+| VID-15 | Without a video, everything is as in v0.1 | The tests of version 0.1 pass without a change |
 | VID-16 | A sample makes a video and its right answers | Open: #41 |
 | VID-17 | A sample application judges the parts and shows where it differs from the right answers | Open: #41 |
-| VID-18 | When the video ends, it starts again and the number goes on | Open: #38 |
-| VID-19 | The path of the video may have Japanese characters and spaces | Open: #38 |
+| VID-18 | When the video ends, it starts again and the number goes on | `check_video` gets 200 images of a video with 90 |
+| VID-19 | The path of the video may have Japanese characters and spaces | `check_video` on Linux and Windows: the folder and the video have such names |
 | VID-20 | The sample makes the same bytes each time | Open: #41 |

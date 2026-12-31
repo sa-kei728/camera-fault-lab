@@ -11,12 +11,14 @@
 #include <initializer_list>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <system_error>
 #include <utility>
 
 #include "camera/limits.h"
+#include "camera/video.h"
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -168,10 +170,57 @@ Value one_of(const Names<Value, Count>& names, const Item& item) {
   item.refuse("has to be one of " + all + ", not " + quoted(text));
 }
 
-CameraSettings camera_of(const Item& item) {
+Path path_of(const Item& item) {
+  const std::string text = item.text();
+  if (text.empty()) {
+    item.refuse("needs the path of a file");
+  }
+  try {
+    Path path = std::filesystem::u8path(text);
+    // On Linux, only a conversion finds bytes that are not UTF-8.
+    static_cast<void>(path.u32string());
+    return path;
+  } catch (const std::system_error&) {
+    item.refuse("is not a path in UTF-8");
+  }
+}
+
+// A relative path begins in the folder of the settings file.
+Path path_from(const Path& settings_file, const Item& item) {
+  return (settings_file.parent_path() / path_of(item)).make_preferred();
+}
+
+std::shared_ptr<Video> video_of(const Item& item, const Path& settings_file) {
+  const Path file = path_from(settings_file, item);
+  try {
+    return std::make_shared<Video>(file);
+  } catch (const VideoError& error) {
+    item.refuse(quoted(file.u8string()) + ": " + error.what());
+  }
+}
+
+void use_video(const Item& item, const Items& items, const Path& settings_file,
+               CameraSettings& camera) {
+  for (const char* const name : {"width", "height", "pattern"}) {
+    if (const Item* const other = find(items, name)) {
+      other->refuse("cannot be together with video, which decides it");
+    }
+  }
+  camera.video = video_of(item, settings_file);
+  const VideoFormat& format = camera.video->format();
+  camera.width = format.width;
+  camera.height = format.height;
+  camera.frame_rate = format.frame_rate;
+  camera.test_pattern = kTestPatternOff;
+}
+
+CameraSettings camera_of(const Item& item, const Path& file) {
   const Items items = items_of(item.value, item.line, item.name,
-                               {"width", "height", "fps", "pattern"});
+                               {"width", "height", "fps", "pattern", "video"});
   CameraSettings camera;
+  if (const Item* const video = find(items, "video")) {
+    use_video(*video, items, file, camera);
+  }
   if (const Item* const width = find(items, "width")) {
     camera.width = number_in<std::uint32_t>(kWidthRange, *width);
   }
@@ -258,27 +307,16 @@ std::vector<Fault> faults_of(const Item& item) {
   return faults;
 }
 
-Path path_of(const Item& item) {
-  const std::string text = item.text();
-  if (text.empty()) {
-    item.refuse("needs the path of a file");
-  }
-  try {
-    Path path = std::filesystem::u8path(text);
-    // On Linux, only a conversion finds bytes that are not UTF-8.
-    static_cast<void>(path.u32string());
-    return path;
-  } catch (const std::system_error&) {
-    item.refuse("is not a path in UTF-8");
-  }
-}
-
-Path log_of(const Item& item, const Path& file) {
-  Path log = (file.parent_path() / path_of(item)).make_preferred();
-  // The log begins empty, so the settings would be lost.
+Path log_of(const Item& item, const Path& file, const CameraSettings& camera) {
+  Path log = path_from(file, item);
+  // The log begins empty, so the settings or the video would be lost.
   std::error_code no_such_file;
   if (std::filesystem::equivalent(log, file, no_such_file)) {
     item.refuse("is the settings file itself");
+  }
+  if (camera.video &&
+      std::filesystem::equivalent(log, camera.video->file(), no_such_file)) {
+    item.refuse("is the video itself");
   }
   return log;
 }
@@ -288,13 +326,13 @@ Settings settings_of(const YAML::Node& root, const Path& file) {
                                {"camera", "pace", "log", "faults"});
   Settings settings;
   if (const Item* const camera = find(items, "camera")) {
-    settings.camera = camera_of(*camera);
+    settings.camera = camera_of(*camera, file);
   }
   if (const Item* const pace = find(items, "pace")) {
     settings.pace = one_of(kPaces, *pace);
   }
   if (const Item* const log = find(items, "log")) {
-    settings.log = log_of(*log, file);
+    settings.log = log_of(*log, file, settings.camera);
     settings.log_place = place_of(file, log->line);
   }
   if (const Item* const faults = find(items, "faults")) {

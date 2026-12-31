@@ -43,7 +43,7 @@ The file is in UTF-8. Every item can be left out.
 
 | Name | Value | At first |
 | --- | --- | --- |
-| `camera` | The features of the camera when it is opened: see below | |
+| `camera` | The features of the camera when it is opened, or a video: see below | |
 | `pace` | `realtime` or `wait`: [when an image is made](#pace) | `realtime` |
 | `log` | The path of [the log](#the-log). A relative path begins at the folder of the settings file | no log |
 | `faults` | The list of [failures](#failures) | none |
@@ -56,6 +56,29 @@ These are the items of `camera`. The application can change them later through [
 | `height` | 64 to 4096 in steps of 2 | 480 |
 | `fps` | 1 to 1000 images per second | 30 |
 | `pattern` | `ramp` (`GreyHorizontalRampMoving`), `line` (`VerticalLineMoving`), or `counter` (`FrameCounter`) | `ramp` |
+| `video` | The path of [a video](#a-video) that the camera sends instead of a pattern. A relative path begins at the folder of the settings file | no video |
+
+### A video
+
+```yaml
+camera: {video: parts.y4m}
+pace: wait
+```
+
+The camera sends the images of the video, and does not change a pixel. Image 1 of each acquisition is the first one of the video. After the last one, the video begins again, and the numbers go on.
+
+- The width and the height are those of the video, and `TestPattern` is `Off`. The application cannot change them. `width`, `height`, or `pattern` together with `video` is a mistake.
+- The frame rate is that of the video. `fps` in the settings, or the application, can change it.
+- An image that is dropped, or lost for want of a buffer, is missing from the video, too: the next image shows the next scene. A stall skips nothing.
+
+The video is a file in the format Y4M (YUV4MPEG2), which has no compression:
+
+- The pixels are `Cmono`: 8 bits of gray. Color does not work, and neither does a file without `C`, which means color.
+- The images are progressive: `Ip`, `I?`, or no `I`.
+- The size and the frame rate are inside the limits above. The frame rate is a fraction, such as `F30:1`. A video without one does not work, even when the settings have `fps`.
+- The first line, and the line before each image, have at most 256 bytes with the end of the line.
+
+The camera reads through the whole video at `GCInitLib`, and keeps the file open. Do not change the file while an application uses the camera.
 
 ### Pace
 
@@ -102,7 +125,8 @@ These are mistakes:
 - A name is unknown, or it is there twice.
 - A value is missing, has the wrong form, or is outside of its limits.
 - Two failures have the same image number at the same start.
-- The log cannot be written, or it is the settings file itself.
+- `video` is together with `width`, `height`, or `pattern`, or the camera cannot use [the video](#a-video).
+- The log cannot be written, or it is the settings file or the video itself.
 
 ## The log
 
