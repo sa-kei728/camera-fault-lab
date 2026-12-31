@@ -88,6 +88,11 @@ add_executable(settings_test tests/settings_test.cpp)
 target_link_libraries(settings_test PRIVATE camera)
 add_test(NAME settings COMMAND settings_test)
 
+add_executable(formats_test tests/formats_test.cpp)
+target_link_libraries(formats_test PRIVATE camera)
+add_test(NAME formats COMMAND formats_test
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/formats)
+
 add_executable(gentl_test tests/gentl_test.cpp)
 target_link_libraries(gentl_test PRIVATE gentl)
 add_test(NAME gentl COMMAND gentl_test)

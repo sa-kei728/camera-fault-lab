@@ -120,3 +120,20 @@ The log has one line of JSON for each failure that happened, with the names of t
 - A failure that did not happen is not there. So `incomplete` is missing when its image was lost for want of a buffer.
 - Each line is written at once. It stays when the application crashes.
 - The file begins empty when a process first loads the producer. When the same process calls `GCInitLib` again, also after it unloaded the producer, the lines go on in the same file. The folder has to exist.
+
+## Compatibility
+
+A later version reads the settings files of every released version, with the same meaning. [tests/formats/](../../tests/formats/) has files of the released versions, and the tests read them each time.
+
+This stays the same:
+
+- The names, the values, and the limits of the items. A later version may add items and allow more values.
+- What an item means when it is left out.
+- The names and the values in the log. A later version may add names to a line, so a program that reads the log has to skip the names that it does not know.
+
+This can change in any version:
+
+- The text of the messages on the standard error output.
+- The order of the names in a line of the log, and its spaces. Read it as JSON.
+
+An older version does not read a file with newer items: it says which name it does not know, and does not start. So the file has no number for its format. [D-34](../decisions/D-34.md) (Japanese only) says why.
