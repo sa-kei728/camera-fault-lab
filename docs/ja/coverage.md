@@ -76,9 +76,9 @@
 | VID-06 | 設定になければ、動画のフレームレートを使う | `check_video` と `check_frame_rate` が、機能の値と時刻を比べる |
 | VID-07 | パスは設定ファイルの場所から数える | `check_video` は、設定ファイルとは別のフォルダーから起動する |
 | VID-08 | `video` と一緒に大きさや模様を書くと、エラーになる | `test_video.py` の `check_mistakes`、`test_the_settings_can_change_only_the_frame_rate` |
-| VID-09 | 使えない動画は、理由と行番号のあるエラーになる | 未: #39 |
-| VID-10 | 壊れた動画でも、アプリは落ちない | 未: #39 |
-| VID-11 | 撮影中に動画を読めなくなったら、エラーを返す | 未: #39 |
+| VID-09 | 使えない動画は、理由と行番号のあるエラーになる | `test_broken_video.py` の `check_reasons`、`test_headers_that_do_not_work`、`test_files_that_do_not_work` |
+| VID-10 | 壊れた動画でも、アプリは落ちない | `check_short_files` と `check_reasons` は、アプリを別のプロセスで動かす。`test_a_header_that_ends_anywhere` |
+| VID-11 | 撮影中に動画を読めなくなったら、エラーを返す | `test_a_video_that_becomes_shorter` は両方の進み方で試す。`check_shortened_video` は Harvester で試す |
 | VID-12 | 動画が長くなっても、メモリの使用量は増えない | 未: #40 |
 | VID-13 | 4 GiBを超える動画も使える | 未: #40 |
 | VID-14 | 4種類の失敗は、模様の時と同じ動きをする | 未: #41 |

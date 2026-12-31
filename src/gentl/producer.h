@@ -151,7 +151,8 @@ class Producer {
   // begins here.
   std::size_t images_ready();
 
-  // Hands over the oldest image. Only when images_ready() is not 0.
+  // Hands over the oldest image. Only when images_ready() is not 0. Throws
+  // GC_ERR_IO when the camera cannot read its video any more.
   Buffer& deliver();
 
  private:
@@ -165,6 +166,8 @@ class Producer {
   void begin_stall();
   void disconnect();
   std::size_t images_without_waiting() const;
+  void lose_video(const VideoError& error);
+  // Makes none, and disconnects, when the video cannot be read any more.
   void make_image();
 };
 
