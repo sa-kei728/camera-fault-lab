@@ -82,7 +82,7 @@
 | VID-12 | 動画が長くなっても、メモリの使用量は増えない | `test_long_video.py` の `check_memory` |
 | VID-13 | 4 GiBを超える動画も使える | `test_long_video.py` の `check_large_file` |
 | VID-14 | 4種類の失敗は、模様の時と同じ動きをする | `test_video_failures.py` の `check_failures_of_video`。10回実行する |
-| VID-15 | 動画を指定しなければ、v0.1と同じ | v0.1の試験が、変更なしで通る |
+| VID-15 | 動画を指定しなければ、v0.1と同じ | v0.1の試験が通る。変更したのは、`test_settings.py`、`test_failures.py`、`faults_test.cpp`、`gentl_test.cpp` が期待するログの行に `format` を追加したことだけ |
 | VID-16 | 動画と正解を作るサンプル | `test_parts.py` の `check_right_results` |
 | VID-17 | 部品を判定し、正解との違いを表示するサンプルアプリ | `test_parts.py` の `check_right_results` と `check_wrong_results` |
 | VID-18 | 動画が終わったら先頭に戻り、番号は続ける | `check_video` が、90枚の動画から200枚を受け取る |
